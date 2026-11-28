@@ -73,6 +73,8 @@ module.exports.detail = async (req, res) => {
       address: landlord.address,
       facebook: landlord.facebook,
       status: landlord.status,
+      verificationLevel: landlord.verificationLevel || 0,
+      ownerType: landlord.ownerType || '',
       createdAt: landlord.createdAt
     },
     rooms: formattedRooms,

@@ -90,7 +90,24 @@ export const LandlordPublicDetailPage = () => {
               {landlord.status === 'APPROVED' && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  Chủ trọ đã xác thực
+                  {landlord.verificationLevel >= 3
+                    ? 'Doanh nghiệp xác minh (L3)'
+                    : landlord.verificationLevel >= 2
+                      ? 'Chủ nhà xác minh quyền cho thuê (L2)'
+                      : landlord.verificationLevel >= 1
+                        ? 'Đã xác minh danh tính (L1)'
+                        : 'Chủ trọ đã xác thực'}
+                </span>
+              )}
+              {landlord.ownerType && (
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FAF7F2] text-[#8C6239] border border-[#E6DFD3]">
+                  {landlord.ownerType === 'INDIVIDUAL_OWNER'
+                    ? 'Chính chủ'
+                    : landlord.ownerType === 'SUBLESSOR'
+                      ? 'Thuê nguyên căn cho thuê lại'
+                      : landlord.ownerType === 'AGENT'
+                        ? 'Môi giới / Quản lý hộ'
+                        : 'Doanh nghiệp'}
                 </span>
               )}
             </div>

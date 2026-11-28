@@ -88,16 +88,64 @@ export const LandlordDashboardPage = () => {
         </Link>
       </div>
 
-      {/* Landlord Account Status Notification (Only show when not approved) */}
+      {/* Landlord Account Status Notification */}
       {isPending && (
-        <div className="p-4 rounded-2xl border bg-amber-50/90 border-amber-200 text-amber-900 flex items-start gap-3 shadow-2xs">
-          <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+        <div className="p-4 rounded-2xl border bg-amber-50/90 border-amber-200 text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+          <div className="flex items-start gap-3">
+            <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="text-xs space-y-1">
+              <p className="font-bold text-sm">
+                {data?.verificationSummary?.decision === 'UNSUBMITTED'
+                  ? 'Hoàn tất hồ sơ xác minh (eKYC) để được duyệt tự động!'
+                  : 'Hồ sơ Chủ trọ đang chờ Admin phê duyệt (PENDING)'}
+              </p>
+              <p className="leading-relaxed text-amber-800">
+                {data?.verificationSummary?.decision === 'UNSUBMITTED'
+                  ? 'Xác thực SĐT OTP và tải ảnh CCCD + Selfie để hệ thống chấm điểm tự động và kích hoạt quyền đăng phòng ngay.'
+                  : 'Hệ thống đã tiếp nhận hồ sơ định danh của bạn và đang chờ Quản trị viên xem xét.'}
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/landlord/verification"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs no-underline shrink-0"
+          >
+            <span>Xác minh ngay</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      )}
+
+      {isApproved && data?.verificationSummary && (
+        <div className="p-4 rounded-2xl border bg-white border-[#E6DFD3] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
           <div className="text-xs space-y-1">
-            <p className="font-bold text-sm">Hồ sơ Chủ trọ đang chờ Admin phê duyệt (PENDING)</p>
-            <p className="leading-relaxed text-amber-800">
-              Admin đang xem xét thông tin xác minh của bạn. Sau khi tài khoản được duyệt, bạn có thể tạo và đăng tải các bài đăng phòng trọ lên hệ thống.
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                Cấp xác minh L{data.verificationSummary.level || 0}
+              </span>
+              {data.verificationSummary.canAutoApproveRooms && (
+                <span className="px-2.5 py-0.5 rounded-full font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                  ⚡ Tự động duyệt bài đăng
+                </span>
+              )}
+              {data.verificationSummary.inProbation && (
+                <span className="px-2.5 py-0.5 rounded-full font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                  Hậu kiểm 30 ngày (tối đa {data.verificationSummary.maxRooms} tin)
+                </span>
+              )}
+            </div>
+            <p className="text-slate-600">
+              Hạn mức đăng tin hiện tại: <strong className="text-slate-900">{data.totalRooms || 0}/{data.verificationSummary.maxRooms}</strong> phòng.
+              {(data.verificationSummary.level || 0) < 2 && ' Bổ sung giấy tờ quyền cho thuê (L2) để mở khóa duyệt bài tự động và tăng hạn mức.'}
             </p>
           </div>
+          <Link
+            to="/landlord/verification"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#A67C52]/40 bg-[#FAF7F2] hover:bg-[#A67C52] hover:text-white text-[#8C6239] font-bold text-xs no-underline shrink-0 transition-colors"
+          >
+            <span>{(data.verificationSummary.level || 0) < 2 ? 'Nâng cấp L2' : 'Xem hồ sơ KYC'}</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
       )}
 

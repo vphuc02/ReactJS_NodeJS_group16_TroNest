@@ -8,6 +8,8 @@ const Room = require('../../models/room.model');
 const Category = require('../../models/category.model');
 const Favorite = require('../../models/favorite.model');
 const ForgotPassword = require('../../models/forgot-password.model');
+const LandlordVerification = require('../../models/landlord-verification.model');
+const PropertyProof = require('../../models/property-proof.model');
 
 let server;
 let baseUrl;
@@ -29,7 +31,20 @@ const stopTestServer = async () => {
 };
 
 const clearTestData = async (prefix = 'test') => {
+  const matchedUsers = await User.find({
+    email: { $regex: new RegExp(`@${prefix}\\.tronest\\.com$`, 'i') }
+  })
+    .select('_id')
+    .lean();
+  const userIds = matchedUsers.map((u) => u._id);
+
   await Promise.all([
+    userIds.length > 0
+      ? LandlordVerification.deleteMany({ userId: { $in: userIds } })
+      : Promise.resolve(),
+    userIds.length > 0
+      ? PropertyProof.deleteMany({ landlordId: { $in: userIds } })
+      : Promise.resolve(),
     User.deleteMany({ email: { $regex: new RegExp(`@${prefix}\\.tronest\\.com$`, 'i') } }),
     ForgotPassword.deleteMany({ email: { $regex: new RegExp(`@${prefix}\\.tronest\\.com$`, 'i') } }),
     Room.deleteMany({ title: { $regex: new RegExp(`^\\[${prefix.toUpperCase()}\\]`) } }),

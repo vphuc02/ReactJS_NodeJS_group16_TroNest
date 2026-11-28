@@ -4,6 +4,7 @@ const router = express.Router();
 const dashboardRoutes = require('./dashboard.route');
 const roomRoutes = require('./room.route');
 const profileRoutes = require('./profile.route');
+const verificationRoutes = require('./verification.route');
 const mongoose = require('mongoose');
 const { requireAuth } = require('../../middlewares/auth.middleware');
 const { ROLES } = require('../../configs/system.config');
@@ -38,5 +39,6 @@ router.get('/', (req, res) => {
 router.use('/dashboard', dashboardRoutes);
 router.use('/rooms', roomRoutes);
 router.use('/profile', profileRoutes);
+router.use('/verification', verificationRoutes);
 
 module.exports = router;

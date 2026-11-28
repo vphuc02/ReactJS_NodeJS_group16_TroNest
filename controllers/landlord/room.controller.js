@@ -1,13 +1,21 @@
 const mongoose = require('mongoose');
 const Room = require('../../models/room.model');
 const Category = require('../../models/category.model');
-const { ROOM_DEFAULTS, ROOM_STATUS, USER_STATUS } = require('../../configs/system.config');
+const LandlordVerification = require('../../models/landlord-verification.model');
+const {
+  ROOM_DEFAULTS,
+  ROOM_STATUS,
+  USER_STATUS,
+  MODERATION_DECISIONS
+} = require('../../configs/system.config');
 const { escapeRegex, isSafeStoredImagePath } = require('../../helpers/security.helper');
 const { AppError } = require('../../helpers/error.helper');
 const { removeUnreferencedImages } = require('../../helpers/room.helper');
 const { queryText, queryPage, pagination } = require('../../helpers/query.helper');
 const Favorite = require('../../models/favorite.model');
 const { geocodeAddress } = require('../../helpers/geocode.helper');
+const { getLandlordRoomQuota } = require('../../services/verification/landlord-scoring.service');
+const { evaluateRoomModeration } = require('../../services/verification/room-moderation.service');
 
 /**
  * Tự động geocode địa chỉ phòng và cập nhật trường location vào DB.
@@ -165,11 +173,44 @@ module.exports.createPost = async (req, res) => {
 
   const chosenStatus =
     actionStatus === ROOM_STATUS.PENDING ? ROOM_STATUS.PENDING : ROOM_STATUS.DRAFT;
+
+  const verification = await LandlordVerification.findOne({ userId: req.user._id }).lean();
+  const quota = getLandlordRoomQuota(req.user, verification);
+  if (verification) {
+    const activeCount = await Room.countDocuments({
+      landlordId: req.user._id,
+      status: { $in: [ROOM_STATUS.APPROVED, ROOM_STATUS.PENDING] }
+    });
+    if (chosenStatus === ROOM_STATUS.PENDING && activeCount >= quota.maxRooms) {
+      return res.status(403).json({
+        code: 403,
+        message: quota.inProbation
+          ? `Tài khoản duyệt tự động đang trong giai đoạn hậu kiểm 30 ngày (tối đa ${quota.maxRooms} tin hoạt động). Nộp giấy tờ quyền cho thuê (L2) để mở rộng hạn mức!`
+          : `Bạn đã đạt giới hạn ${quota.maxRooms} tin đăng ở cấp xác minh L${quota.effectiveLevel}. Vui lòng nâng cấp xác minh để đăng thêm!`
+      });
+    }
+  }
+
   const newRoom = new Room({
     ...buildRoomPayload(req.body),
     landlordId: req.user._id,
     status: chosenStatus
   });
+
+  let autoApproved = false;
+  if (chosenStatus === ROOM_STATUS.PENDING) {
+    const modResult = await evaluateRoomModeration({
+      room: newRoom,
+      landlord: req.user,
+      verification
+    });
+    newRoom.imageHashes = modResult.imageHashes;
+    newRoom.moderation = modResult.moderation;
+    if (modResult.moderation.autoDecision === MODERATION_DECISIONS.AUTO_APPROVED) {
+      newRoom.status = ROOM_STATUS.APPROVED;
+      autoApproved = true;
+    }
+  }
 
   await newRoom.save();
 
@@ -178,11 +219,15 @@ module.exports.createPost = async (req, res) => {
 
   return res.json({
     code: 200,
-    message:
-      chosenStatus === ROOM_STATUS.PENDING
+    message: autoApproved
+      ? 'Bài đăng đã vượt qua kiểm duyệt tự động (Chủ trọ L2+) và được xuất bản công khai ngay!'
+      : chosenStatus === ROOM_STATUS.PENDING
         ? 'Bài đăng đã được gửi đi và đang chờ Admin phê duyệt!'
         : 'Bài đăng đã được lưu vào bản nháp (DRAFT)!',
-    roomId: newRoom._id
+    roomId: newRoom._id,
+    status: newRoom.status,
+    autoApproved,
+    moderation: newRoom.moderation || null
   });
 };
 
@@ -241,6 +286,22 @@ module.exports.editPost = async (req, res) => {
     room.rejectReason = '';
   }
 
+  let autoApproved = false;
+  if (room.status === ROOM_STATUS.PENDING) {
+    const verification = await LandlordVerification.findOne({ userId: req.user._id }).lean();
+    const modResult = await evaluateRoomModeration({
+      room,
+      landlord: req.user,
+      verification
+    });
+    room.imageHashes = modResult.imageHashes;
+    room.moderation = modResult.moderation;
+    if (modResult.moderation.autoDecision === MODERATION_DECISIONS.AUTO_APPROVED) {
+      room.status = ROOM_STATUS.APPROVED;
+      autoApproved = true;
+    }
+  }
+
   await room.save();
 
   // Re-geocode nếu địa chỉ thay đổi (chạy ngầm)
@@ -255,8 +316,12 @@ module.exports.editPost = async (req, res) => {
 
   return res.json({
     code: 200,
-    message:
-      room.status === ROOM_STATUS.PENDING
+    status: room.status,
+    autoApproved,
+    moderation: room.moderation || null,
+    message: autoApproved
+      ? 'Bài đăng đã cập nhật và được hệ thống tự động phê duyệt xuất bản!'
+      : room.status === ROOM_STATUS.PENDING
         ? 'Bài đăng đã được cập nhật và gửi Admin phê duyệt!'
         : 'Cập nhật bài đăng thành công!'
   });
@@ -306,14 +371,35 @@ module.exports.submitPost = async (req, res) => {
   const targetStatus = req.body?.status === ROOM_STATUS.DRAFT ? ROOM_STATUS.DRAFT : ROOM_STATUS.PENDING;
   room.status = targetStatus;
   room.rejectReason = '';
+
+  let autoApproved = false;
+  if (targetStatus === ROOM_STATUS.PENDING) {
+    const verification = await LandlordVerification.findOne({ userId: req.user._id }).lean();
+    const modResult = await evaluateRoomModeration({
+      room,
+      landlord: req.user,
+      verification
+    });
+    room.imageHashes = modResult.imageHashes;
+    room.moderation = modResult.moderation;
+    if (modResult.moderation.autoDecision === MODERATION_DECISIONS.AUTO_APPROVED) {
+      room.status = ROOM_STATUS.APPROVED;
+      autoApproved = true;
+    }
+  }
+
   await room.save();
 
   return res.json({
     code: 200,
     status: room.status,
-    message: targetStatus === ROOM_STATUS.DRAFT
-      ? 'Đã chuyển bài đăng về trạng thái Bản nháp (DRAFT)!'
-      : 'Bài đăng đã được gửi tới Admin để phê duyệt!'
+    autoApproved,
+    moderation: room.moderation || null,
+    message: autoApproved
+      ? 'Bài đăng đạt chuẩn kiểm duyệt tự động và đã được xuất bản công khai!'
+      : targetStatus === ROOM_STATUS.DRAFT
+        ? 'Đã chuyển bài đăng về trạng thái Bản nháp (DRAFT)!'
+        : 'Bài đăng đã được gửi tới Admin để phê duyệt!'
   });
 };
 

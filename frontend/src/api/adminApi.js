@@ -56,6 +56,32 @@ export const adminApi = {
     return res.data;
   },
 
+  getLandlordVerification: async (id) => {
+    const res = await api.get(`/admin/landlords/${id}/verification`);
+    return res.data;
+  },
+
+  reEvaluateLandlord: async (id) => {
+    const res = await api.post(`/admin/landlords/${id}/re-evaluate`);
+    return res.data;
+  },
+
+  approvePropertyProof: async (landlordId, proofId, note = '') => {
+    const res = await api.post(`/admin/landlords/${landlordId}/property-proofs/${proofId}/approve`, { note });
+    return res.data;
+  },
+
+  rejectPropertyProof: async (landlordId, proofId, reason) => {
+    const res = await api.post(`/admin/landlords/${landlordId}/property-proofs/${proofId}/reject`, { reason });
+    return res.data;
+  },
+
+  getAdminPrivateFileUrl: (landlordId, fileKey) => {
+    if (!landlordId || !fileKey) return '';
+    const base = api.defaults.baseURL || '';
+    return `${base}/admin/landlords/${landlordId}/verification/files/${encodeURIComponent(fileKey)}`;
+  },
+
   getCategories: async (params = {}) => {
     const res = await api.get('/admin/categories', { params });
     return res.data;

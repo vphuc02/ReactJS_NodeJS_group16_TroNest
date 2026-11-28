@@ -12,6 +12,7 @@ const Favorite = require('../../models/favorite.model');
 module.exports.index = async (req, res) => {
   const status = queryText(req.query.status);
   const keyword = queryText(req.query.keyword);
+  const sort = queryText(req.query.sort) || 'newest';
   const page = queryPage(req.query.page);
 
   const filter = {};
@@ -52,12 +53,17 @@ module.exports.index = async (req, res) => {
     ]).then(([all, pending, approved, rejected, draft]) => ({ all, pending, approved, rejected, draft }))
   ]);
 
+  const sortOption =
+    sort === 'risk_desc'
+      ? { 'moderation.riskScore': -1, updatedAt: -1, _id: -1 }
+      : { updatedAt: -1, _id: -1 };
+
   const paging = pagination(totalFiltered, page);
   const rooms = await Room.find(filter)
-    .sort({ updatedAt: -1, _id: -1 })
+    .sort(sortOption)
     .skip(paging.skip)
     .limit(paging.limit)
-    .populate('landlordId', 'fullName phone email')
+    .populate('landlordId', 'fullName phone email verificationLevel ownerType')
     .populate('categoryId', 'title')
     .lean();
 
@@ -66,9 +72,10 @@ module.exports.index = async (req, res) => {
     data: {
       rooms,
       paging,
-      query: { status, keyword },
+      query: { status, keyword, sort },
       statusFilter: status || '',
       keyword: keyword || '',
+      sort,
       counts
     }
   });

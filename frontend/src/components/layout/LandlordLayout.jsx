@@ -14,7 +14,8 @@ import {
   AlertCircle,
   Menu,
   X,
-  ExternalLink
+  ExternalLink,
+  ShieldCheck
 } from 'lucide-react';
 
 export const LandlordLayout = () => {
@@ -35,6 +36,7 @@ export const LandlordLayout = () => {
 
   const navLinks = [
     { to: '/landlord/dashboard', label: 'Bảng Điều Khiển', icon: LayoutDashboard },
+    { to: '/landlord/verification', label: 'Xác Minh Chủ Trọ', icon: ShieldCheck },
     { to: '/landlord/rooms', label: 'Quản Lý Bài Đăng', icon: Home },
     { to: '/landlord/rooms/create', label: 'Đăng Tin Phòng Mới', icon: PlusCircle },
     { to: '/landlord/profile', label: 'Hồ Sơ & Liên Hệ', icon: User }
@@ -57,6 +59,10 @@ export const LandlordLayout = () => {
         current === '/landlord/rooms/' ||
         current.startsWith('/landlord/rooms/edit')
       );
+    }
+
+    if (to === '/landlord/verification') {
+      return current.startsWith('/landlord/verification');
     }
 
     if (to === '/landlord/profile') {

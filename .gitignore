@@ -18,3 +18,4 @@ Thumbs.db
 skills-lock.json
 public/uploads/*
 !public/uploads/.gitkeep
+private_uploads/

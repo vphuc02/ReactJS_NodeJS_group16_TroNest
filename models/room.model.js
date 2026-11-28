@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const { Schema } = mongoose;
-const { ROOM_DEFAULTS, ROOM_STATUS } = require('../configs/system.config');
+const { ROOM_DEFAULTS, ROOM_STATUS, MODERATION_DECISIONS } = require('../configs/system.config');
 
 const roomSchema = new Schema(
   {
@@ -116,6 +116,47 @@ const roomSchema = new Schema(
     isFeatured: {
       type: Boolean,
       default: false
+    },
+    imageHashes: {
+      type: [String],
+      default: []
+    },
+    moderation: {
+      riskScore: {
+        type: Number,
+        default: 0
+      },
+      flags: {
+        type: [String],
+        default: []
+      },
+      checks: {
+        type: [
+          new Schema(
+            {
+              code: String,
+              passed: Boolean,
+              severity: { type: String, enum: ['info', 'low', 'medium', 'high'], default: 'info' },
+              message: String
+            },
+            { _id: false }
+          )
+        ],
+        default: []
+      },
+      autoDecision: {
+        type: String,
+        enum: ['', ...Object.values(MODERATION_DECISIONS)],
+        default: ''
+      },
+      priceDeviationPct: {
+        type: Number,
+        default: null
+      },
+      checkedAt: {
+        type: Date,
+        default: null
+      }
     }
   },
   {

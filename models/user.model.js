@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const { Schema } = mongoose;
-const { ROLES, USER_STATUS } = require('../configs/system.config');
+const { ROLES, USER_STATUS, LANDLORD_OWNER_TYPES } = require('../configs/system.config');
 
 const userSchema = new Schema(
   {
@@ -68,6 +68,20 @@ const userSchema = new Schema(
       type: String,
       default: '',
       index: true
+    },
+    verificationLevel: {
+      type: Number,
+      enum: [0, 1, 2, 3],
+      default: 0
+    },
+    ownerType: {
+      type: String,
+      enum: ['', ...Object.values(LANDLORD_OWNER_TYPES)],
+      default: ''
+    },
+    phoneVerifiedAt: {
+      type: Date,
+      default: null
     }
   },
   {

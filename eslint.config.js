@@ -67,6 +67,7 @@ module.exports = [
       'frontend/dist/**',
       'frontend/node_modules/**',
       'public/uploads/**',
+      'private_uploads/**',
       '.agents/**',
       '.taste-skill/**',
       '.vscode/**'
@@ -86,6 +87,7 @@ module.exports = [
       'routes/**/*.js',
       'scripts/**/*.js',
       'seeds/**/*.js',
+      'services/**/*.js',
       'tests/**/*.js',
       'validations/**/*.js'
     ],
