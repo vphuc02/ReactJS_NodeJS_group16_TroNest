@@ -18,14 +18,14 @@ module.exports.detail = async (req, res) => {
     _id: id,
     role: { $in: [ROLES.LANDLORD, ROLES.ADMIN] }
   })
-    .select('-password')
+    .select('-password -identity')
     .lean();
 
   if (!landlord) {
     // Nếu phòng được đăng bởi tài khoản khác trong hệ thống
     const hasRooms = await Room.exists({ landlordId: id });
     if (hasRooms) {
-      landlord = await User.findById(id).select('-password').lean();
+      landlord = await User.findById(id).select('-password -identity').lean();
     }
   }
 

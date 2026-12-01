@@ -184,5 +184,32 @@ module.exports.uploadAvatar = async (req, res, next) => {
   }
 };
 
+// Upload ảnh CCCD chỉ giữ trong RAM (không lưu disk hay Cloudinary để bảo mật PII)
+const uploadCccdSingle = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 2, parts: 4 },
+  fileFilter: (req, file, cb) => {
+    if (getImageExtension(file)) return cb(null, true);
+    cb(new AppError(400, 'Chỉ chấp nhận ảnh CCCD định dạng jpg, jpeg, png, webp!'));
+  }
+}).single('cccdImage');
+
+module.exports.uploadCccdImage = (req, res, next) => {
+  uploadCccdSingle(req, res, (error) => {
+    if (error instanceof multer.MulterError) {
+      return next(
+        new AppError(
+          400,
+          error.code === 'LIMIT_FILE_SIZE'
+            ? 'Dung lượng ảnh CCCD không được vượt quá 5 MB!'
+            : 'Chỉ được tải lên 1 ảnh CCCD mỗi lần quét!'
+        )
+      );
+    }
+    if (error) return next(error);
+    next();
+  });
+};
+
 // Multer storage engine Cloudinary trực tiếp (chuẩn theo cấu trúc của Project-1)
 module.exports.uploadCloudinary = multer({ storage: cloudinaryHelper.storage });

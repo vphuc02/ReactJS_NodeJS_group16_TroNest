@@ -68,6 +68,12 @@ export const AuthProvider = ({ children }) => {
     toast.success('Đã đăng xuất tài khoản!');
   };
 
+  const updateUser = (userData) => {
+    if (!userData) return;
+    setUser(userData);
+    localStorage.setItem('user', JSON.stringify(userData));
+  };
+
   const refreshUser = async () => {
     try {
       const res = await authApi.getMe();
@@ -92,6 +98,7 @@ export const AuthProvider = ({ children }) => {
         isAdmin: user?.role === 'ADMIN',
         login: handleLogin,
         logout: handleLogout,
+        updateUser,
         refreshUser
       }}
     >

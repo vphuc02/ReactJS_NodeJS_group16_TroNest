@@ -7,6 +7,7 @@ const ForgotPassword = require('../../models/forgot-password.model');
 const { ROLES } = require('../../configs/system.config');
 const { AppError } = require('../../helpers/error.helper');
 const { sendResetPasswordEmail } = require('../../helpers/mail.helper');
+const { scanCccdWithGemini } = require('../../helpers/gemini.helper');
 
 const hashToken = (raw) => {
   return crypto.createHash('sha256').update(String(raw)).digest('hex');
@@ -173,4 +174,88 @@ module.exports.sendResetPasswordEmailPost = async (req, res) => {
   }
 
   return res.json(responsePayload);
+};
+
+// [POST] /profile/scan-cccd
+module.exports.scanCccdPost = async (req, res) => {
+  if (!req.file || !req.file.buffer) {
+    throw new AppError(400, 'Vui lòng tải lên ảnh CCCD để quét thông tin!');
+  }
+
+  const { modelUsed, data } = await scanCccdWithGemini(req.file.buffer);
+
+  if (!data.isValidCccd) {
+    return res.status(422).json({
+      code: 422,
+      message: data.rejectReason || 'Ảnh tải lên không phải thẻ CCCD hợp lệ hoặc quá mờ. Vui lòng chụp lại rõ nét!',
+      modelUsed,
+      data
+    });
+  }
+
+  return res.json({
+    code: 200,
+    message: 'Trích xuất thông tin CCCD thành công!',
+    modelUsed,
+    data
+  });
+};
+
+// [PATCH] /profile/cccd
+module.exports.saveCccdPatch = async (req, res) => {
+  const {
+    cccdNumber,
+    fullNameOnCard,
+    dateOfBirth = '',
+    gender = '',
+    nationality = '',
+    placeOfOrigin = '',
+    placeOfResidence = '',
+    issueDate = '',
+    expiryDate = '',
+    scanMethod = 'ai',
+    syncToProfile = false
+  } = req.body;
+
+  const updateFields = {
+    identity: {
+      cccdNumber: cccdNumber.trim(),
+      fullNameOnCard: fullNameOnCard.trim(),
+      dateOfBirth: dateOfBirth ? dateOfBirth.trim() : '',
+      gender: gender ? gender.trim() : '',
+      nationality: nationality ? nationality.trim() : '',
+      placeOfOrigin: placeOfOrigin ? placeOfOrigin.trim() : '',
+      placeOfResidence: placeOfResidence ? placeOfResidence.trim() : '',
+      issueDate: issueDate ? issueDate.trim() : '',
+      expiryDate: expiryDate ? expiryDate.trim() : '',
+      scanMethod: scanMethod || 'ai',
+      isVerified: true,
+      verifiedAt: new Date()
+    }
+  };
+
+  if (syncToProfile) {
+    if (fullNameOnCard && fullNameOnCard.trim()) {
+      updateFields.fullName = fullNameOnCard.trim();
+    }
+    if (placeOfResidence && placeOfResidence.trim()) {
+      updateFields.address = placeOfResidence.trim();
+    }
+  }
+
+  const updatedUser = await User.findByIdAndUpdate(
+    req.user._id,
+    { $set: updateFields },
+    { returnDocument: 'after' }
+  ).select('-password');
+
+  if (!updatedUser) {
+    throw new AppError(404, 'Không tìm thấy người dùng!');
+  }
+
+  return res.json({
+    code: 200,
+    message: 'Đã lưu và xác thực thông tin CCCD thành công!',
+    user: updatedUser
+  });
 };
