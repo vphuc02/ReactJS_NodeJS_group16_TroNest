@@ -82,6 +82,20 @@ const userSchema = new Schema(
     phoneVerifiedAt: {
       type: Date,
       default: null
+    },
+    identity: {
+      cccdNumber: { type: String, trim: true, default: '' },
+      fullNameOnCard: { type: String, trim: true, default: '' },
+      dateOfBirth: { type: String, trim: true, default: '' },
+      gender: { type: String, enum: ['Nam', 'Nữ', ''], default: '' },
+      nationality: { type: String, trim: true, default: '' },
+      placeOfOrigin: { type: String, trim: true, default: '' },
+      placeOfResidence: { type: String, trim: true, default: '' },
+      issueDate: { type: String, trim: true, default: '' },
+      expiryDate: { type: String, trim: true, default: '' },
+      scanMethod: { type: String, enum: ['ai', 'manual', ''], default: '' },
+      isVerified: { type: Boolean, default: false },
+      verifiedAt: { type: Date, default: null }
     }
   },
   {

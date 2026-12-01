@@ -6,12 +6,13 @@ export const profileApi = {
     return res.data;
   },
 
+  uploadAvatar: async (formData) => {
+    const res = await api.post('/profile/avatar', formData);
+    return res.data;
+  },
+
   updateProfile: async (formData) => {
-    const res = await api.post('/profile/edit', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data'
-      }
-    });
+    const res = await api.post('/profile/edit', formData);
     return res.data;
   },
 
@@ -22,6 +23,16 @@ export const profileApi = {
 
   sendResetPasswordEmail: async () => {
     const res = await api.post('/profile/send-reset-password-email');
+    return res.data;
+  },
+
+  scanCccd: async (formData) => {
+    const res = await api.post('/profile/scan-cccd', formData);
+    return res.data;
+  },
+
+  saveCccd: async (payload) => {
+    const res = await api.patch('/profile/cccd', payload);
     return res.data;
   }
 };

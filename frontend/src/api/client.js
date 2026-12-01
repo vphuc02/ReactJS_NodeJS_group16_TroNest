@@ -17,12 +17,35 @@ export const setAuthToken = (token) => {
   memoryToken = token;
 };
 
-// Request interceptor: Gắn JWT token trong bộ nhớ vào Header Authorization nếu có
+const getCookieValue = (name) => {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+};
+
+// Request interceptor: Gắn JWT token trong bộ nhớ, CSRF token và xử lý FormData
 api.interceptors.request.use(
   (config) => {
     if (memoryToken) {
       config.headers.Authorization = `Bearer ${memoryToken}`;
     }
+
+    if (config.data instanceof FormData) {
+      if (typeof config.headers.delete === 'function') {
+        config.headers.delete('Content-Type');
+      } else {
+        delete config.headers['Content-Type'];
+      }
+    }
+
+    const method = (config.method || 'get').toUpperCase();
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+      const csrfToken = getCookieValue('csrf_token');
+      if (csrfToken && !config.headers['x-csrf-token']) {
+        config.headers['x-csrf-token'] = csrfToken;
+      }
+    }
+
     return config;
   },
   (error) => Promise.reject(error)

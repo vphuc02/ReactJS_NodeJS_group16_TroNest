@@ -1,7 +1,31 @@
 import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { roomApi } from '../../api/roomApi';
 import { RoomCard } from '../../components/common/RoomCard';
+import toast from 'react-hot-toast';
+
+const FALLBACK_PROVINCES = [
+  { code: '01', name: 'Thành phố Hà Nội' },
+  { code: '79', name: 'Thành phố Hồ Chí Minh' },
+  { code: '48', name: 'Thành phố Đà Nẵng' }
+];
+
+const normalizeProvinceName = (name = '') =>
+  String(name).replace(/^(Thành phố|Tỉnh)\s+/i, '').trim();
+
+const normalizePriceRange = (val = '') => {
+  if (val === 'under-2m') return '<2m';
+  if (val === '2m-4m') return '2-4m';
+  if (val === '4m-7m') return '4-7m';
+  if (val === 'above-7m') return '>7m';
+  return val;
+};
+
+const normalizeAreaRange = (val = '') => {
+  if (val === 'under-20') return '<20';
+  if (val === 'above-50') return '>50';
+  return val;
+};
 
 export const RoomListPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -12,30 +36,38 @@ export const RoomListPage = () => {
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
 
-  // Local filter states
+  // Local filter states (đồng bộ hoàn toàn với bộ lọc trang chủ)
   const [keyword, setKeyword] = useState(searchParams.get('keyword') || '');
   const [category, setCategory] = useState(searchParams.get('category') || '');
-  const [province, setProvince] = useState(searchParams.get('province') || '');
+  const [province, setProvince] = useState(() => normalizeProvinceName(searchParams.get('province') || ''));
   const [ward, setWard] = useState(searchParams.get('ward') || '');
-  const [priceRange, setPriceRange] = useState(searchParams.get('priceRange') || '');
-  const [areaRange, setAreaRange] = useState(searchParams.get('areaRange') || '');
+  const [priceRange, setPriceRange] = useState(() => normalizePriceRange(searchParams.get('priceRange') || ''));
+  const [areaRange, setAreaRange] = useState(() => normalizeAreaRange(searchParams.get('areaRange') || ''));
   const [sort, setSort] = useState(searchParams.get('sort') || 'newest');
   const currentPage = Number(searchParams.get('page')) || 1;
 
   // Geo options
   const [provincesList, setProvincesList] = useState([]);
   const [wardsList, setWardsList] = useState([]);
+  const [wardsLoading, setWardsLoading] = useState(false);
+
+  // Nearby GPS state (đồng bộ với nút "Gần tôi" ở trang chủ)
+  const [nearbyMode, setNearbyMode] = useState(false);
+  const [nearbyLoading, setNearbyLoading] = useState(false);
+  const [nearbyLabel, setNearbyLabel] = useState('');
 
   // Fetch provinces list
   useEffect(() => {
     const fetchProvinces = async () => {
       try {
         const list = await roomApi.getProvinces();
-        if (Array.isArray(list)) {
+        if (Array.isArray(list) && list.length > 0) {
           setProvincesList(list);
+        } else {
+          setProvincesList(FALLBACK_PROVINCES);
         }
-      } catch (err) {
-        console.error('Lỗi tải danh sách tỉnh/thành:', err);
+      } catch {
+        setProvincesList(FALLBACK_PROVINCES);
       }
     };
     fetchProvinces();
@@ -45,28 +77,48 @@ export const RoomListPage = () => {
   useEffect(() => {
     if (!province || provincesList.length === 0) {
       setWardsList([]);
+      setWardsLoading(false);
       return;
     }
-    const match = provincesList.find(
-      (p) => p.name === province || p.name.includes(province) || province.includes(p.name)
-    );
+    const normalizedTarget = normalizeProvinceName(province).toLowerCase();
+    const match = provincesList.find((p) => {
+      const normalizedOption = normalizeProvinceName(p.name).toLowerCase();
+      return (
+        normalizedOption === normalizedTarget ||
+        p.name.toLowerCase() === province.toLowerCase() ||
+        normalizedOption.includes(normalizedTarget)
+      );
+    });
     if (match && match.code) {
+      let active = true;
+      setWardsLoading(true);
       roomApi.getWards(match.code)
         .then((list) => {
-          if (Array.isArray(list)) setWardsList(list);
+          if (active && Array.isArray(list)) setWardsList(list);
         })
-        .catch((err) => console.error('Lỗi tải phường/xã:', err));
+        .catch((err) => console.error('Lỗi tải phường/xã:', err))
+        .finally(() => {
+          if (active) setWardsLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    } else {
+      setWardsList([]);
+      setWardsLoading(false);
     }
   }, [province, provincesList]);
 
   useEffect(() => {
     setKeyword(searchParams.get('keyword') || '');
     setCategory(searchParams.get('category') || '');
-    setProvince(searchParams.get('province') || '');
+    setProvince(normalizeProvinceName(searchParams.get('province') || ''));
     setWard(searchParams.get('ward') || '');
-    setPriceRange(searchParams.get('priceRange') || '');
-    setAreaRange(searchParams.get('areaRange') || '');
+    setPriceRange(normalizePriceRange(searchParams.get('priceRange') || ''));
+    setAreaRange(normalizeAreaRange(searchParams.get('areaRange') || ''));
     setSort(searchParams.get('sort') || 'newest');
+    setNearbyMode(false);
+    setNearbyLabel('');
 
     const fetchRooms = async () => {
       setLoading(true);
@@ -92,14 +144,16 @@ export const RoomListPage = () => {
 
   const handleApplyFilter = (e) => {
     e.preventDefault();
+    setNearbyMode(false);
+    setNearbyLabel('');
     const newParams = new URLSearchParams();
-    if (keyword) newParams.set('keyword', keyword.trim());
+    if (keyword.trim()) newParams.set('keyword', keyword.trim());
     if (category) newParams.set('category', category);
     if (province) newParams.set('province', province);
     if (ward) newParams.set('ward', ward);
     if (priceRange) newParams.set('priceRange', priceRange);
     if (areaRange) newParams.set('areaRange', areaRange);
-    if (sort) newParams.set('sort', sort);
+    if (sort && sort !== 'newest') newParams.set('sort', sort);
     newParams.set('page', '1');
     setSearchParams(newParams);
   };
@@ -113,11 +167,58 @@ export const RoomListPage = () => {
     setPriceRange('');
     setAreaRange('');
     setSort('newest');
+    setNearbyMode(false);
+    setNearbyLabel('');
     setSearchParams({});
+  };
+
+  const handleFindNearby = () => {
+    if (!navigator.geolocation) {
+      toast.error('Trình duyệt của bạn không hỗ trợ định vị GPS!');
+      return;
+    }
+
+    setNearbyLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const { latitude, longitude } = pos.coords;
+          const res = await roomApi.getNearbyRooms({
+            lat: latitude,
+            lng: longitude,
+            limit: 12,
+            radius: 5000
+          });
+
+          if (res.code === 200) {
+            const foundRooms = res.rooms || [];
+            setRooms(foundRooms);
+            setTotalRooms(foundRooms.length);
+            setTotalPages(1);
+            setNearbyMode(true);
+            setNearbyLabel(res.geo?.displayName || res.province || 'Vị trí hiện tại của bạn');
+            toast.success(`Tìm thấy ${foundRooms.length} phòng gần vị trí của bạn!`);
+          } else {
+            toast.error(res.message || 'Không tìm thấy phòng trọ gần đây.');
+          }
+        } catch {
+          toast.error('Lỗi kết nối khi tìm phòng quanh bạn!');
+        } finally {
+          setNearbyLoading(false);
+        }
+      },
+      () => {
+        setNearbyLoading(false);
+        toast.error('Vui lòng bật quyền truy cập vị trí trên trình duyệt để tìm phòng trọ gần bạn!');
+      },
+      { timeout: 10000, enableHighAccuracy: true }
+    );
   };
 
   const handleSortChange = (newSort) => {
     setSort(newSort);
+    setNearbyMode(false);
+    setNearbyLabel('');
     const newParams = new URLSearchParams(searchParams);
     newParams.set('sort', newSort);
     newParams.set('page', '1');
@@ -131,178 +232,183 @@ export const RoomListPage = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const hasActiveFilters = Boolean(
+    keyword.trim() || category || province || ward || priceRange || areaRange || nearbyMode
+  );
+
+  const quickTags = [
+    { label: 'Dưới 2 triệu', to: '/rooms?priceRange=<2m', active: priceRange === '<2m' },
+    { label: 'Từ 2 - 4 triệu', to: '/rooms?priceRange=2-4m', active: priceRange === '2-4m' },
+    { label: 'Studio tiện nghi', to: '/rooms?category=can-ho-mini-studio', active: category === 'can-ho-mini-studio' },
+    { label: 'Chung cư mini', to: '/rooms?category=chung-cu-mini', active: category === 'chung-cu-mini' },
+    { label: 'Hà Nội', to: '/rooms?province=Hà Nội', active: province === 'Hà Nội' },
+    { label: 'TP. Hồ Chí Minh', to: '/rooms?province=Hồ Chí Minh', active: province === 'Hồ Chí Minh' }
+  ];
+
   return (
     <div className="pb-20 pt-2 sm:pt-3">
       <div className="container">
-        
+
         {/* Title Bar */}
-        <div className="client-clean-094 mb-6 sm:mb-8">
+        <div className="client-clean-094 mb-6">
           <h1 className="client-clean-095 text-3xl sm:text-4xl font-serif font-bold text-[#1C1B19]">
             Danh Sách Phòng Trọ Cho Thuê
           </h1>
           <p className="client-clean-096 text-sm text-[#6E6A63] mt-1">
-            Tìm thấy <b className="client-clean-059 text-[#8C6239]">{totalRooms}</b> căn phòng đã được phê duyệt phù hợp với nhu cầu của bạn
+            {nearbyMode ? (
+              <>
+                Đang hiển thị <b className="client-clean-059 text-[#8C6239]">{totalRooms}</b> phòng trọ gần{' '}
+                <b className="text-[#1C1B19]">{nearbyLabel}</b>
+              </>
+            ) : (
+              <>
+                Tìm thấy <b className="client-clean-059 text-[#8C6239]">{totalRooms}</b> căn phòng đã được phê duyệt phù hợp với nhu cầu của bạn
+              </>
+            )}
           </p>
         </div>
 
-        {/* Layout Room List: Filter Sidebar + Content */}
-        <div className="layout-room-list client-clean-097 flex flex-col lg:flex-row gap-8 items-start">
-          
-          {/* Sidebar Filter */}
-          <aside className="filter-sidebar client-clean-098 w-full lg:w-80 shrink-0 bg-white p-6 rounded-2xl border border-[#E6DFD3] shadow-xs">
-            <div className="client-clean-099 flex items-center justify-between pb-4 mb-4 border-b border-[#E6DFD3]">
-              <h3 className="client-clean-100 font-serif font-bold text-lg text-[#1C1B19] flex items-center gap-2 m-0">
-                <i className="fa-solid fa-filter client-clean-059 text-[#A67C52]"></i>
-                <span>Bộ lọc tìm kiếm</span>
-              </h3>
-              <button
-                type="button"
-                onClick={handleResetFilter}
-                className="client-clean-101 text-xs font-semibold text-[#A67C52] hover:underline bg-transparent border-0 cursor-pointer p-0"
-              >
-                Đặt lại
-              </button>
-            </div>
+        {/* Thanh Bộ Lọc Tìm Kiếm (Giống hệt 100% giao diện Trang Chủ) */}
+        <div className="mb-8">
+          <form onSubmit={handleApplyFilter} className="home-search-form">
+            <div className="search-fields-grid">
 
-            <form onSubmit={handleApplyFilter} className="space-y-4">
-              {/* Keyword */}
-              <div className="form-group client-clean-102">
-                <label className="client-clean-103 block text-xs font-bold text-[#1C1B19] mb-1.5">
-                  Từ khóa
-                </label>
-                <input
-                  type="text"
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                  placeholder="Tên đường, địa chỉ..."
-                  className="client-clean-104 w-full px-3.5 py-2.5 rounded-xl border border-[#E6DFD3] bg-[#FAF7F2] text-xs font-medium text-[#1C1B19] outline-none focus:border-[#A67C52] focus:bg-white transition-all"
-                />
+              {/* Khu vực / Địa chỉ */}
+              <div className="search-field-col col-keyword">
+                <label className="search-field-label" htmlFor="rooms-keyword">Khu vực / Địa chỉ</label>
+                <div className="search-input-wrapper">
+                  <input
+                    id="rooms-keyword"
+                    type="text"
+                    value={keyword}
+                    onChange={(e) => setKeyword(e.target.value)}
+                    placeholder="Nhập tên đường, địa chỉ, trường học..."
+                    className="search-input-control"
+                  />
+                </div>
               </div>
 
               {/* Tỉnh / Thành phố */}
-              <div className="form-group client-clean-102">
-                <label className="client-clean-103 block text-xs font-bold text-[#1C1B19] mb-1.5">
-                  Tỉnh / Thành phố
-                </label>
-                <select
-                  value={province}
-                  onChange={(e) => {
-                    setProvince(e.target.value);
-                    setWard('');
-                  }}
-                  className="client-clean-104 w-full px-3.5 py-2.5 rounded-xl border border-[#E6DFD3] bg-[#FAF7F2] text-xs font-medium text-[#1C1B19] outline-none focus:border-[#A67C52] focus:bg-white transition-all"
-                >
-                  <option value="">-- Toàn quốc --</option>
-                  {provincesList.length > 0 ? (
-                    provincesList.map((p) => (
-                      <option key={p.code} value={p.name}>
+              <div className="search-field-col col-province">
+                <label className="search-field-label" htmlFor="rooms-province">Tỉnh / Thành phố</label>
+                <div className="search-input-wrapper">
+                  <select
+                    id="rooms-province"
+                    value={province}
+                    onChange={(e) => {
+                      setProvince(e.target.value);
+                      setWard('');
+                    }}
+                    className="search-select-control"
+                  >
+                    <option value="">Toàn quốc</option>
+                    {provincesList.map((p) => (
+                      <option key={p.code} value={normalizeProvinceName(p.name)} data-code={p.code}>
                         {p.name}
                       </option>
-                    ))
-                  ) : (
-                    <>
-                      <option value="Thành phố Hà Nội">Hà Nội</option>
-                      <option value="Thành phố Hồ Chí Minh">TP. Hồ Chí Minh</option>
-                      <option value="Thành phố Đà Nẵng">Đà Nẵng</option>
-                    </>
-                  )}
-                </select>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               {/* Phường / Xã */}
-              <div className="form-group client-clean-102">
-                <label className="client-clean-103 block text-xs font-bold text-[#1C1B19] mb-1.5">
-                  Phường / Xã
-                </label>
-                <select
-                  value={ward}
-                  onChange={(e) => setWard(e.target.value)}
-                  disabled={!province || wardsList.length === 0}
-                  className="client-clean-104 w-full px-3.5 py-2.5 rounded-xl border border-[#E6DFD3] bg-[#FAF7F2] text-xs font-medium text-[#1C1B19] outline-none focus:border-[#A67C52] focus:bg-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <option value="">
-                    {province ? (wardsList.length === 0 ? 'Đang tải phường/xã...' : '-- Chọn phường / xã --') : '-- Chọn tỉnh trước --'}
-                  </option>
-                  {wardsList.map((w) => (
-                    <option key={w.code} value={w.name}>
-                      {w.name}
+              <div className="search-field-col col-ward">
+                <label className="search-field-label" htmlFor="rooms-ward">Phường / Xã</label>
+                <div className="search-input-wrapper">
+                  <select
+                    id="rooms-ward"
+                    value={ward}
+                    onChange={(e) => setWard(e.target.value)}
+                    disabled={!province || wardsLoading || wardsList.length === 0}
+                    className="search-select-control"
+                  >
+                    <option value="">
+                      {!province
+                        ? 'Chọn tỉnh trước'
+                        : wardsLoading
+                          ? 'Đang tải...'
+                          : wardsList.length === 0
+                            ? 'Không có dữ liệu'
+                            : `Tất cả phường/xã (${wardsList.length})`}
                     </option>
-                  ))}
-                </select>
+                    {wardsList.map((w) => (
+                      <option key={w.code} value={w.name}>
+                        {w.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
-              {/* Loại phòng */}
-              <div className="form-group client-clean-102">
-                <label className="client-clean-103 block text-xs font-bold text-[#1C1B19] mb-1.5">
-                  Loại phòng
-                </label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="client-clean-104 w-full px-3.5 py-2.5 rounded-xl border border-[#E6DFD3] bg-[#FAF7F2] text-xs font-medium text-[#1C1B19] outline-none focus:border-[#A67C52] focus:bg-white transition-all"
+              {/* Khoảng giá thuê */}
+              <div className="search-field-col col-price">
+                <label className="search-field-label" htmlFor="rooms-price">Khoảng giá thuê</label>
+                <div className="search-input-wrapper">
+                  <select
+                    id="rooms-price"
+                    value={priceRange}
+                    onChange={(e) => setPriceRange(e.target.value)}
+                    className="search-select-control"
+                  >
+                    <option value="">Mọi mức giá</option>
+                    <option value="<2m">Dưới 2 triệu</option>
+                    <option value="2-4m">Từ 2 - 4 triệu</option>
+                    <option value="4-7m">Từ 4 - 7 triệu</option>
+                    <option value=">7m">Trên 7 triệu</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Nút Gần tôi (GPS) */}
+              <div className="search-field-col col-nearby">
+                <button
+                  type="button"
+                  onClick={handleFindNearby}
+                  disabled={nearbyLoading}
+                  className="btn-nearby-trigger cursor-pointer"
+                  title="Tìm phòng trọ gần vị trí của bạn"
                 >
-                  <option value="">-- Tất cả loại phòng --</option>
-                  {categories.map((c) => (
-                    <option key={c._id} value={c.slug || c._id}>
-                      {c.title}
-                    </option>
-                  ))}
-                </select>
+                  <i className="fa-solid fa-location-crosshairs"></i>
+                  <span>{nearbyLoading ? 'Đang dò GPS...' : 'Gần tôi'}</span>
+                </button>
               </div>
 
-              {/* Mức giá */}
-              <div className="form-group client-clean-102">
-                <label className="client-clean-103 block text-xs font-bold text-[#1C1B19] mb-1.5">
-                  Mức giá thuê
-                </label>
-                <select
-                  value={priceRange}
-                  onChange={(e) => setPriceRange(e.target.value)}
-                  className="client-clean-104 w-full px-3.5 py-2.5 rounded-xl border border-[#E6DFD3] bg-[#FAF7F2] text-xs font-medium text-[#1C1B19] outline-none focus:border-[#A67C52] focus:bg-white transition-all"
-                >
-                  <option value="">-- Mọi mức giá --</option>
-                  <option value="<2m">Dưới 2 triệu</option>
-                  <option value="2-4m">2 triệu - 4 triệu</option>
-                  <option value="4-7m">4 triệu - 7 triệu</option>
-                  <option value=">7m">Trên 7 triệu</option>
-                </select>
+              {/* Nút Submit Tìm Kiếm */}
+              <div className="search-field-col col-submit">
+                <button type="submit" className="btn-hotelier btn-hotelier-bronze btn-search-submit cursor-pointer">
+                  <span>Tìm Phòng</span>
+                  <span className="btn-hotelier-icon">
+                    <i className="fa-solid fa-magnifying-glass"></i>
+                  </span>
+                </button>
               </div>
 
-              {/* Diện tích */}
-              <div className="form-group client-clean-094 mb-4">
-                <label className="client-clean-103 block text-xs font-bold text-[#1C1B19] mb-1.5">
-                  Diện tích (m²)
-                </label>
-                <select
-                  value={areaRange}
-                  onChange={(e) => setAreaRange(e.target.value)}
-                  className="client-clean-104 w-full px-3.5 py-2.5 rounded-xl border border-[#E6DFD3] bg-[#FAF7F2] text-xs font-medium text-[#1C1B19] outline-none focus:border-[#A67C52] focus:bg-white transition-all"
-                >
-                  <option value="">-- Mọi diện tích --</option>
-                  <option value="<20">Dưới 20 m²</option>
-                  <option value="20-30">20 - 30 m²</option>
-                  <option value="30-50">30 - 50 m²</option>
-                  <option value=">50">Trên 50 m²</option>
-                </select>
-              </div>
+            </div>
+          </form>
 
-              <button
-                type="submit"
-                className="btn-hotelier btn-hotelier-dark w-full justify-between cursor-pointer"
+          {/* Gợi ý phổ biến (Giống hệt Trang Chủ) */}
+          <div className="search-quick-tags">
+            <span className="quick-tags-title">
+              <i className="fa-solid fa-sparkles"></i> Gợi ý phổ biến:
+            </span>
+            {quickTags.map((tag) => (
+              <Link
+                key={tag.label}
+                to={tag.to}
+                className={`quick-tag-item ${tag.active ? '!border-[#A67C52] !bg-[#F5EFE6] !text-[#8C6239]' : ''}`}
               >
-                <span>Áp dụng bộ lọc</span>
-                <span className="btn-hotelier-icon">
-                  <i className="fa-solid fa-filter text-[11px]"></i>
-                </span>
-              </button>
-            </form>
-          </aside>
+                {tag.label}
+              </Link>
+            ))}
+          </div>
+        </div>
 
-          {/* Rooms Content */}
-          <section className="room-content flex-1 w-full space-y-6">
-            
-            {/* Sort Bar */}
-            <div className="sort-bar client-clean-106 flex flex-wrap items-center justify-between gap-3 p-3 bg-white rounded-2xl border border-[#E6DFD3]">
+        {/* Rooms Content */}
+        <section className="room-content w-full space-y-6">
+
+          {/* Sort & Quick Extra Filter Bar */}
+          <div className="sort-bar client-clean-106 flex flex-wrap items-center justify-between gap-3 p-3.5 bg-white rounded-2xl border border-[#E6DFD3]">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="client-clean-107 text-xs font-bold text-[#6E6A63]">Sắp xếp theo:</span>
               <div className="client-clean-108 flex flex-wrap gap-2">
                 {[
@@ -317,7 +423,7 @@ export const RoomListPage = () => {
                     type="button"
                     onClick={() => handleSortChange(item.key)}
                     className={`room-sort-link px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
-                      sort === item.key
+                      !nearbyMode && sort === item.key
                         ? 'is-active bg-[#1C1B19] text-white border-[#1C1B19]'
                         : 'bg-[#FAF7F2] text-[#6E6A63] border-[#E6DFD3] hover:text-[#1C1B19] hover:bg-[#F5EFE6]'
                     }`}
@@ -328,62 +434,117 @@ export const RoomListPage = () => {
               </div>
             </div>
 
-            {/* Room Grid */}
-            {loading ? (
-              <div className="rooms-grid client-clean-109 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                {[1, 2, 3, 4, 5, 6].map((i) => (
-                  <div key={i} className="h-80 bg-[#E6DFD3]/40 rounded-2xl animate-pulse"></div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Loại phòng"
+                value={category}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setCategory(val);
+                  const newParams = new URLSearchParams(searchParams);
+                  if (val) newParams.set('category', val);
+                  else newParams.delete('category');
+                  newParams.set('page', '1');
+                  setSearchParams(newParams);
+                }}
+                className="px-3 py-1.5 rounded-full border border-[#E6DFD3] bg-[#FAF7F2] text-xs font-semibold text-[#1C1B19] outline-none focus:border-[#A67C52] cursor-pointer"
+              >
+                <option value="">Tất cả loại phòng</option>
+                {categories.map((c) => (
+                  <option key={c._id} value={c.slug || c._id}>
+                    {c.title}
+                  </option>
                 ))}
-              </div>
-            ) : rooms.length > 0 ? (
-              <div className="rooms-grid client-clean-109 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                {rooms.map((room) => (
-                  <RoomCard
-                    key={room._id}
-                    room={room}
-                    isFavorited={favoriteRoomIds.includes(room._id)}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-20 bg-white rounded-2xl border border-[#E6DFD3] space-y-3">
-                <i className="fa-solid fa-house-chimney-crack text-4xl text-[#A67C52]/50"></i>
-                <p className="text-base font-bold text-[#1C1B19]">Không tìm thấy phòng trọ nào phù hợp</p>
-                <p className="text-xs text-[#6E6A63] max-w-sm mx-auto">
-                  Vui lòng thử thay đổi khoảng giá, khu vực hoặc đặt lại tiêu chí lọc để xem thêm kết quả.
-                </p>
+              </select>
+
+              <select
+                aria-label="Diện tích"
+                value={areaRange}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setAreaRange(val);
+                  const newParams = new URLSearchParams(searchParams);
+                  if (val) newParams.set('areaRange', val);
+                  else newParams.delete('areaRange');
+                  newParams.set('page', '1');
+                  setSearchParams(newParams);
+                }}
+                className="px-3 py-1.5 rounded-full border border-[#E6DFD3] bg-[#FAF7F2] text-xs font-semibold text-[#1C1B19] outline-none focus:border-[#A67C52] cursor-pointer"
+              >
+                <option value="">Mọi diện tích</option>
+                <option value="<20">Dưới 20 m²</option>
+                <option value="20-30">20 - 30 m²</option>
+                <option value="30-50">30 - 50 m²</option>
+                <option value=">50">Trên 50 m²</option>
+              </select>
+
+              {hasActiveFilters && (
                 <button
                   type="button"
                   onClick={handleResetFilter}
-                  className="btn-hotelier btn-hotelier-outline cursor-pointer"
+                  className="px-3 py-1.5 rounded-full border border-[#E6DFD3] bg-white text-[#A67C52] hover:bg-[#F5EFE6] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all"
                 >
-                  <span>Đặt lại bộ lọc</span>
+                  <i className="fa-solid fa-rotate-left text-[11px]"></i>
+                  <span>Đặt lại</span>
                 </button>
-              </div>
-            )}
+              )}
+            </div>
+          </div>
 
-            {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="flex justify-center items-center gap-2 pt-6">
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => handlePageChange(p)}
-                    className={`w-9 h-9 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                      currentPage === p
-                        ? 'bg-[#A67C52] text-white shadow-xs'
-                        : 'bg-white border border-[#E6DFD3] text-[#6E6A63] hover:bg-[#F5EFE6]'
-                    }`}
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
-            )}
+          {/* Room Grid */}
+          {loading ? (
+            <div className="rooms-grid client-clean-109 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
+                <div key={i} className="h-80 bg-[#E6DFD3]/40 rounded-2xl animate-pulse"></div>
+              ))}
+            </div>
+          ) : rooms.length > 0 ? (
+            <div className="rooms-grid client-clean-109 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {rooms.map((room) => (
+                <RoomCard
+                  key={room._id}
+                  room={room}
+                  isFavorited={favoriteRoomIds.includes(room._id)}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-20 bg-white rounded-2xl border border-[#E6DFD3] space-y-3">
+              <i className="fa-solid fa-house-chimney-crack text-4xl text-[#A67C52]/50"></i>
+              <p className="text-base font-bold text-[#1C1B19]">Không tìm thấy phòng trọ nào phù hợp</p>
+              <p className="text-xs text-[#6E6A63] max-w-sm mx-auto">
+                Vui lòng thử thay đổi khoảng giá, khu vực hoặc đặt lại tiêu chí lọc để xem thêm kết quả.
+              </p>
+              <button
+                type="button"
+                onClick={handleResetFilter}
+                className="btn-hotelier btn-hotelier-outline cursor-pointer"
+              >
+                <span>Đặt lại bộ lọc</span>
+              </button>
+            </div>
+          )}
 
-          </section>
+          {/* Pagination */}
+          {!nearbyMode && totalPages > 1 && (
+            <div className="flex justify-center items-center gap-2 pt-6">
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                <button
+                  key={p}
+                  onClick={() => handlePageChange(p)}
+                  className={`w-9 h-9 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                    currentPage === p
+                      ? 'bg-[#A67C52] text-white shadow-xs'
+                      : 'bg-white border border-[#E6DFD3] text-[#6E6A63] hover:bg-[#F5EFE6]'
+                  }`}
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+          )}
 
-        </div>
+        </section>
 
       </div>
     </div>

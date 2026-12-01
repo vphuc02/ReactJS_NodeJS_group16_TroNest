@@ -55,9 +55,47 @@ const validateJson = (schema) => {
   };
 };
 
+const datePattern = /^(\d{2}\/\d{2}\/\d{4})?$/;
+
+const saveCccdSchema = Joi.object({
+  cccdNumber: Joi.string()
+    .trim()
+    .pattern(/^(\d{9}|\d{12})$/)
+    .required()
+    .messages({
+      'string.empty': 'Vui lòng nhập số CCCD/CMND!',
+      'string.pattern.base': 'Số CCCD phải gồm 12 chữ số (hoặc 9 chữ số đối với CMND cũ)!',
+      'any.required': 'Vui lòng nhập số CCCD/CMND!'
+    }),
+  fullNameOnCard: Joi.string().trim().min(2).max(100).required().messages({
+    'string.empty': 'Vui lòng nhập họ và tên trên CCCD!',
+    'string.min': 'Họ và tên phải có ít nhất 2 ký tự!',
+    'any.required': 'Vui lòng nhập họ và tên trên CCCD!'
+  }),
+  dateOfBirth: Joi.string().trim().pattern(datePattern).allow('', null).optional().messages({
+    'string.pattern.base': 'Ngày sinh phải theo định dạng DD/MM/YYYY!'
+  }),
+  gender: Joi.string().trim().valid('Nam', 'Nữ', '').allow('', null).optional().messages({
+    'any.only': 'Giới tính chỉ chấp nhận Nam hoặc Nữ!'
+  }),
+  nationality: Joi.string().trim().max(60).allow('', null).optional(),
+  placeOfOrigin: Joi.string().trim().max(255).allow('', null).optional(),
+  placeOfResidence: Joi.string().trim().max(255).allow('', null).optional(),
+  issueDate: Joi.string().trim().pattern(datePattern).allow('', null).optional().messages({
+    'string.pattern.base': 'Ngày cấp phải theo định dạng DD/MM/YYYY!'
+  }),
+  expiryDate: Joi.string().trim().pattern(datePattern).allow('', null).optional().messages({
+    'string.pattern.base': 'Ngày hết hạn phải theo định dạng DD/MM/YYYY!'
+  }),
+  scanMethod: Joi.string().valid('ai', 'manual', '').optional(),
+  syncToProfile: Joi.boolean().optional()
+});
+
 module.exports = {
   updateProfile: validateJson(updateProfileSchema),
   changePassword: validateJson(changePasswordSchema),
+  saveCccd: validateJson(saveCccdSchema),
   updateProfileSchema,
-  changePasswordSchema
+  changePasswordSchema,
+  saveCccdSchema
 };

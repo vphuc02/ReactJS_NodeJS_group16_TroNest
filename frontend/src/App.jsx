@@ -27,6 +27,7 @@ import { LandlordRoomListPage } from './pages/landlord/LandlordRoomListPage';
 import { LandlordRoomFormPage } from './pages/landlord/LandlordRoomFormPage';
 import { LandlordProfilePage } from './pages/landlord/LandlordProfilePage';
 import { LandlordVerificationPage } from './pages/landlord/LandlordVerificationPage';
+import { LandlordCccdScanPage } from './pages/landlord/LandlordCccdScanPage';
 
 // Admin Pages
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
@@ -125,6 +126,7 @@ export default function App() {
             <Route path="rooms/edit/:id" element={<LandlordRoomFormPage />} />
             <Route path="verification" element={<LandlordVerificationPage />} />
             <Route path="profile" element={<LandlordProfilePage />} />
+            <Route path="cccd-scan" element={<LandlordCccdScanPage />} />
           </Route>
 
           {/* ADMIN PORTAL ROUTES */}

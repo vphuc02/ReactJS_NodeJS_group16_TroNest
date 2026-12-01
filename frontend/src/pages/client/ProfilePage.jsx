@@ -2,17 +2,19 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { profileApi } from '../../api/profileApi';
 import { resolveAvatar, handleAvatarError } from '../../utils/avatar';
+import { CccdScanSection } from '../../components/profile/CccdScanSection';
 import toast from 'react-hot-toast';
 
 export const ProfilePage = () => {
-  const { user, login, refreshUser } = useAuth();
+  const { user, updateUser, refreshUser } = useAuth();
+  const [activeTab, setActiveTab] = useState('profile');
 
   const [fullName, setFullName] = useState(user?.fullName || '');
   const [phone, setPhone] = useState(user?.phone || '');
   const [address, setAddress] = useState(user?.address || '');
   const [facebook, setFacebook] = useState(user?.facebook || '');
   const [avatarPreview, setAvatarPreview] = useState(() => resolveAvatar(user?.avatar));
-  const [avatarFile, setAvatarFile] = useState(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const [loading, setLoading] = useState(false);
 
   // Change Password state
@@ -33,15 +35,53 @@ export const ProfilePage = () => {
     }
   }, [user]);
 
-  const handleAvatarChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setAvatarFile(file);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setAvatarPreview(reader.result);
-      };
-      reader.readAsDataURL(file);
+  const handleAvatarChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    if (!allowedTypes.includes(file.type)) {
+      toast.error('Chỉ chấp nhận ảnh jpg, jpeg, png, webp, gif!');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Dung lượng ảnh đại diện không được vượt quá 5 MB!');
+      return;
+    }
+
+    const previousAvatar = resolveAvatar(user?.avatar);
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setAvatarPreview(reader.result);
+    };
+    reader.readAsDataURL(file);
+
+    setAvatarUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('avatar', file);
+
+      const res = await profileApi.uploadAvatar(formData);
+      if (res.code === 200) {
+        toast.success(res.message || 'Cập nhật ảnh đại diện thành công!');
+        if (res.user) {
+          updateUser(res.user);
+          setAvatarPreview(resolveAvatar(res.user.avatar));
+        } else if (res.avatar) {
+          setAvatarPreview(resolveAvatar(res.avatar));
+          await refreshUser();
+        }
+      } else {
+        setAvatarPreview(previousAvatar);
+        toast.error(res.message || 'Cập nhật ảnh đại diện thất bại!');
+      }
+    } catch (err) {
+      setAvatarPreview(previousAvatar);
+      toast.error(err.response?.data?.message || 'Có lỗi xảy ra khi tải lên ảnh đại diện!');
+    } finally {
+      setAvatarUploading(false);
     }
   };
 
@@ -60,17 +100,15 @@ export const ProfilePage = () => {
       formData.append('phone', phone.trim());
       formData.append('address', address.trim());
       formData.append('facebook', formattedFb);
-      if (avatarFile) {
-        formData.append('avatar', avatarFile);
-      }
 
       const res = await profileApi.updateProfile(formData);
       if (res.code === 200) {
         toast.success(res.message || 'Cập nhật thông tin thành công!');
-        if (res.user && typeof login === 'function') {
-          login(res.user);
+        if (res.user) {
+          updateUser(res.user);
+        } else {
+          await refreshUser();
         }
-        await refreshUser();
       } else {
         toast.error(res.message || 'Cập nhật thất bại!');
       }
@@ -125,8 +163,8 @@ export const ProfilePage = () => {
             
             {/* Avatar */}
             <div
-              className="avatar-wrapper relative group cursor-pointer shrink-0"
-              onClick={() => fileInputRef.current?.click()}
+              className={`avatar-wrapper relative group shrink-0 ${avatarUploading ? 'cursor-wait' : 'cursor-pointer'}`}
+              onClick={() => !avatarUploading && fileInputRef.current?.click()}
               title="Nhấn vào ảnh để đổi avatar từ máy tính"
             >
               <img
@@ -135,19 +173,26 @@ export const ProfilePage = () => {
                 className="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover border-4 border-white shadow-md ring-2 ring-[#A67C52]/50 bg-[#F5EFE6] transition-all group-hover:brightness-90"
                 onError={handleAvatarError}
               />
-              <div className="absolute inset-0 bg-black/45 rounded-full flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-white">
-                <i className="fa-solid fa-camera text-base sm:text-lg mb-0.5"></i>
-                <span className="text-[10px] font-semibold tracking-wide">Đổi ảnh</span>
+              <div
+                className={`absolute inset-0 bg-black/45 rounded-full flex flex-col items-center justify-center transition-opacity text-white ${
+                  avatarUploading ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                }`}
+              >
+                <i className={`fa-solid ${avatarUploading ? 'fa-spinner fa-spin' : 'fa-camera'} text-base sm:text-lg mb-0.5`}></i>
+                <span className="text-[10px] font-semibold tracking-wide">
+                  {avatarUploading ? 'Đang lưu...' : 'Đổi ảnh'}
+                </span>
               </div>
               <span className="absolute bottom-0 right-0 w-8 h-8 bg-[#A67C52] text-white border-2 border-white rounded-full flex items-center justify-center text-xs shadow-md">
-                <i className="fa-solid fa-camera"></i>
+                <i className={`fa-solid ${avatarUploading ? 'fa-spinner fa-spin' : 'fa-camera'}`}></i>
               </span>
               <input
                 ref={fileInputRef}
                 type="file"
                 name="avatar"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/gif"
                 onChange={handleAvatarChange}
+                disabled={avatarUploading}
                 className="hidden"
               />
             </div>
@@ -167,6 +212,12 @@ export const ProfilePage = () => {
                     <span className="w-1.5 h-1.5 rounded-full bg-[#A67C52] animate-pulse"></span>
                     <span>Đang hoạt động</span>
                   </span>
+                  {user?.identity?.isVerified && (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      <i className="fa-solid fa-shield-halved text-[11px] text-emerald-600"></i>
+                      <span>Đã xác thực CCCD</span>
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -199,7 +250,43 @@ export const ProfilePage = () => {
           </div>
         </div>
 
-        {/* 2 Column Grid for Forms */}
+        {/* Tab Switcher */}
+        <div className="flex items-center gap-2 bg-white p-1.5 rounded-2xl border border-[#E6DFD3] w-fit shadow-xs">
+          <button
+            type="button"
+            onClick={() => setActiveTab('profile')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'profile'
+                ? 'bg-[#A67C52] text-white shadow-xs'
+                : 'text-[#6E6A63] hover:text-[#1C1B19] hover:bg-[#FAF7F2]'
+            }`}
+          >
+            Thông Tin & Liên Hệ
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('cccd')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'cccd'
+                ? 'bg-[#A67C52] text-white shadow-xs'
+                : 'text-[#6E6A63] hover:text-[#1C1B19] hover:bg-[#FAF7F2]'
+            }`}
+          >
+            Scan CCCD (AI)
+          </button>
+        </div>
+
+        {activeTab === 'cccd' ? (
+          <CccdScanSection
+            onApplyToProfile={({ fullName: scannedName, address: scannedAddress }) => {
+              if (scannedName) setFullName(scannedName);
+              if (scannedAddress) setAddress(scannedAddress);
+              setActiveTab('profile');
+              toast.success('Đã điền họ tên & địa chỉ vào form (chưa lưu).');
+            }}
+          />
+        ) : (
+        /* 2 Column Grid for Forms */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           
           {/* Update Info Form */}
@@ -335,6 +422,7 @@ export const ProfilePage = () => {
           </div>
 
         </div>
+        )}
 
       </div>
     </div>
