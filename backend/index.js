@@ -61,7 +61,7 @@ app.use(csrfProtection);
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Serve React production build if available
-const frontendDistPath = path.join(__dirname, 'frontend/dist');
+const frontendDistPath = path.join(__dirname, '../frontend/dist');
 if (fs.existsSync(frontendDistPath)) {
   app.use(express.static(frontendDistPath));
 }

@@ -16,6 +16,6 @@ Thumbs.db
 .agents/
 .taste-skill/
 skills-lock.json
-public/uploads/*
-!public/uploads/.gitkeep
+backend/public/uploads/*
+!backend/public/uploads/.gitkeep
 private_uploads/
