@@ -36,6 +36,7 @@ import { AdminRoomListPage } from './pages/admin/AdminRoomListPage';
 import { AdminLandlordListPage } from './pages/admin/AdminLandlordListPage';
 import { AdminUserListPage } from './pages/admin/AdminUserListPage';
 import { AdminCategoryListPage } from './pages/admin/AdminCategoryListPage';
+import { AdminReviewListPage } from './pages/admin/AdminReviewListPage';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -144,6 +145,7 @@ export default function App() {
             <Route path="landlords" element={<AdminLandlordListPage />} />
             <Route path="users" element={<AdminUserListPage />} />
             <Route path="categories" element={<AdminCategoryListPage />} />
+            <Route path="reviews" element={<AdminReviewListPage />} />
           </Route>
 
           {/* CATCH ALL: 404 */}

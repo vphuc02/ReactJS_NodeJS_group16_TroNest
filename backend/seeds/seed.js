@@ -4,8 +4,9 @@ const User = require('../models/user.model');
 const Category = require('../models/category.model');
 const Room = require('../models/room.model');
 const Favorite = require('../models/favorite.model');
+const PlatformReview = require('../models/platform-review.model');
 const { connectDB } = require('../configs/database.config');
-const { ROLES, ROOM_STATUS, USER_STATUS } = require('../configs/system.config');
+const { ROLES, ROOM_STATUS, USER_STATUS, REVIEW_STATUS } = require('../configs/system.config');
 
 const seedData = async () => {
   try {
@@ -23,6 +24,7 @@ const seedData = async () => {
     await Category.deleteMany({});
     await Room.deleteMany({});
     await Favorite.deleteMany({});
+    await PlatformReview.deleteMany({});
 
     const passwordHash = await bcrypt.hash('123456', 10);
 
@@ -333,6 +335,30 @@ const seedData = async () => {
       userId: customer._id,
       roomId: rooms[0]._id
     });
+
+    console.log('--- Đang tạo đánh giá nền tảng mẫu ---');
+    await PlatformReview.create([
+      {
+        userId: customer._id,
+        userRole: ROLES.CUSTOMER,
+        authorLabel: 'Khách thuê tại Cầu Giấy',
+        rating: 5,
+        content: 'Mình tìm được phòng khép kín ưng ý chỉ sau một buổi chiều trên TroNest. Hình ảnh đúng thực tế, giá điện nước minh bạch nên rất yên tâm.',
+        status: REVIEW_STATUS.APPROVED,
+        isFeatured: true,
+        reviewedAt: new Date()
+      },
+      {
+        userId: landlordApproved._id,
+        userRole: ROLES.LANDLORD,
+        authorLabel: 'Chủ hệ thống phòng trọ Cầu Giấy',
+        rating: 5,
+        content: 'Từ khi đăng bài lên TroNest, phòng trống của tôi tiếp cận khách thuê rất nhanh. Quy trình kiểm duyệt rõ ràng và chuyên nghiệp.',
+        status: REVIEW_STATUS.APPROVED,
+        isFeatured: true,
+        reviewedAt: new Date()
+      }
+    ]);
 
     console.log('=== SEED DỮ LIỆU THÀNH CÔNG ===');
     console.log('Tài khoản test:');

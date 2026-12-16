@@ -1,7 +1,8 @@
 const User = require('../../models/user.model');
 const Room = require('../../models/room.model');
 const Category = require('../../models/category.model');
-const { ROLES, ROOM_STATUS, USER_STATUS } = require('../../configs/system.config');
+const PlatformReview = require('../../models/platform-review.model');
+const { ROLES, ROOM_STATUS, USER_STATUS, REVIEW_STATUS } = require('../../configs/system.config');
 
 // [GET] /admin/dashboard
 module.exports.index = async (req, res) => {
@@ -14,6 +15,7 @@ module.exports.index = async (req, res) => {
     approvedRoomsCount,
     totalCustomers,
     totalCategories,
+    pendingReviewsCount,
     pendingLandlords,
     pendingRooms
   ] = await Promise.all([
@@ -25,6 +27,7 @@ module.exports.index = async (req, res) => {
     Room.countDocuments({ status: ROOM_STATUS.APPROVED }),
     User.countDocuments({ role: ROLES.CUSTOMER }),
     Category.countDocuments(),
+    PlatformReview.countDocuments({ status: REVIEW_STATUS.PENDING }),
     User.find({ role: ROLES.LANDLORD, status: USER_STATUS.PENDING })
       .sort({ createdAt: -1 })
       .limit(5)
@@ -48,6 +51,7 @@ module.exports.index = async (req, res) => {
       approvedRoomsCount,
       totalCustomers,
       totalCategories,
+      pendingReviewsCount,
       pendingLandlords,
       pendingRooms
     }

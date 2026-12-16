@@ -8,6 +8,7 @@ import {
   Users, 
   UserCheck, 
   Tags, 
+  Star,
   ArrowLeft, 
   LogOut,
   Menu,
@@ -36,7 +37,8 @@ export const AdminLayout = () => {
     { to: '/admin/rooms', label: 'Duyệt Bài Đăng Phòng', icon: Home },
     { to: '/admin/landlords', label: 'Thẩm Định Chủ Trọ', icon: UserCheck },
     { to: '/admin/users', label: 'Quản Lý Người Dùng', icon: Users },
-    { to: '/admin/categories', label: 'Danh Mục Loại Phòng', icon: Tags }
+    { to: '/admin/categories', label: 'Danh Mục Loại Phòng', icon: Tags },
+    { to: '/admin/reviews', label: 'Đánh Giá Nền Tảng', icon: Star }
   ];
 
   const isLinkActive = (to) => {
@@ -60,6 +62,10 @@ export const AdminLayout = () => {
 
     if (to === '/admin/categories') {
       return current.startsWith('/admin/categories');
+    }
+
+    if (to === '/admin/reviews') {
+      return current.startsWith('/admin/reviews');
     }
 
     return current === to;

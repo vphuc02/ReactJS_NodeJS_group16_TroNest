@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import { profileApi } from '../../api/profileApi';
 import { resolveAvatar, handleAvatarError } from '../../utils/avatar';
 import { CccdScanSection } from '../../components/profile/CccdScanSection';
+import { MyReviewSection } from '../../components/profile/MyReviewSection';
 import toast from 'react-hot-toast';
 
 export const ProfilePage = () => {
@@ -274,6 +275,19 @@ export const ProfilePage = () => {
           >
             Scan CCCD (AI)
           </button>
+          {(user?.role === 'CUSTOMER' || user?.role === 'LANDLORD') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('review')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                activeTab === 'review'
+                  ? 'bg-[#A67C52] text-white shadow-xs'
+                  : 'text-[#6E6A63] hover:text-[#1C1B19] hover:bg-[#FAF7F2]'
+              }`}
+            >
+              Đánh Giá TroNest
+            </button>
+          )}
         </div>
 
         {activeTab === 'cccd' ? (
@@ -285,6 +299,8 @@ export const ProfilePage = () => {
               toast.success('Đã điền họ tên & địa chỉ vào form (chưa lưu).');
             }}
           />
+        ) : activeTab === 'review' && (user?.role === 'CUSTOMER' || user?.role === 'LANDLORD') ? (
+          <MyReviewSection />
         ) : (
         /* 2 Column Grid for Forms */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

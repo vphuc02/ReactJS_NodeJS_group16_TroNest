@@ -7,11 +7,13 @@ const authRoutes = require('./auth.route');
 const favoriteRoutes = require('./favorite.route');
 const profileRoutes = require('./profile.route');
 const landlordRoutes = require('./landlord.route');
+const reviewRoutes = require('./review.route');
 
 router.use('/', authRoutes);
 router.use('/', homeRoutes);
 router.use('/rooms', roomRoutes);
 router.use('/favorites', favoriteRoutes);
+router.use('/reviews', reviewRoutes);
 router.use('/profile', profileRoutes);
 router.use('/user/profile', profileRoutes);
 router.use('/account', profileRoutes);
