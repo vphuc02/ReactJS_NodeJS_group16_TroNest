@@ -63,7 +63,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Serve React production build if available
 const frontendDistPath = path.join(__dirname, '../frontend/dist');
 if (fs.existsSync(frontendDistPath)) {
-  app.use(express.static(frontendDistPath));
+  app.use(express.static(frontendDistPath, { index: false }));
 }
 
 // Global Middleware to attach current user to requests

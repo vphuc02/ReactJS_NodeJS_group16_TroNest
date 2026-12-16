@@ -10,6 +10,7 @@ const Favorite = require('../../models/favorite.model');
 const ForgotPassword = require('../../models/forgot-password.model');
 const LandlordVerification = require('../../models/landlord-verification.model');
 const PropertyProof = require('../../models/property-proof.model');
+const PlatformReview = require('../../models/platform-review.model');
 
 let server;
 let baseUrl;
@@ -44,6 +45,9 @@ const clearTestData = async (prefix = 'test') => {
       : Promise.resolve(),
     userIds.length > 0
       ? PropertyProof.deleteMany({ landlordId: { $in: userIds } })
+      : Promise.resolve(),
+    userIds.length > 0
+      ? PlatformReview.deleteMany({ userId: { $in: userIds } })
       : Promise.resolve(),
     User.deleteMany({ email: { $regex: new RegExp(`@${prefix}\\.tronest\\.com$`, 'i') } }),
     ForgotPassword.deleteMany({ email: { $regex: new RegExp(`@${prefix}\\.tronest\\.com$`, 'i') } }),

@@ -2,7 +2,9 @@ const Category = require('../../models/category.model');
 const Room = require('../../models/room.model');
 const Favorite = require('../../models/favorite.model');
 const User = require('../../models/user.model');
-const { ROOM_STATUS, USER_STATUS, ROLES } = require('../../configs/system.config');
+const PlatformReview = require('../../models/platform-review.model');
+const { getApprovedStats } = require('./review.controller');
+const { ROOM_STATUS, USER_STATUS, ROLES, REVIEW_STATUS } = require('../../configs/system.config');
 
 // [GET] /
 module.exports.index = async (req, res) => {
@@ -20,23 +22,29 @@ module.exports.index = async (req, res) => {
     ...(invalidIds.length > 0 ? { landlordId: { $nin: invalidIds } } : {})
   };
 
-  const categories = await Category.find({ status: USER_STATUS.ACTIVE }).lean();
-
-  const featuredRooms = await Room.find({
-    ...roomFilter,
-    isFeatured: true
-  })
-    .populate('categoryId', 'title slug')
-    .populate('landlordId', 'fullName phone avatar status')
-    .limit(6)
-    .lean();
-
-  const latestRooms = await Room.find(roomFilter)
-    .sort({ createdAt: -1 })
-    .populate('categoryId', 'title slug')
-    .populate('landlordId', 'fullName phone avatar status')
-    .limit(8)
-    .lean();
+  const [categories, featuredRooms, latestRooms, reviews, reviewStats] = await Promise.all([
+    Category.find({ status: USER_STATUS.ACTIVE }).lean(),
+    Room.find({
+      ...roomFilter,
+      isFeatured: true
+    })
+      .populate('categoryId', 'title slug')
+      .populate('landlordId', 'fullName phone avatar status')
+      .limit(6)
+      .lean(),
+    Room.find(roomFilter)
+      .sort({ createdAt: -1 })
+      .populate('categoryId', 'title slug')
+      .populate('landlordId', 'fullName phone avatar status')
+      .limit(8)
+      .lean(),
+    PlatformReview.find({ status: REVIEW_STATUS.APPROVED })
+      .sort({ isFeatured: -1, createdAt: -1 })
+      .limit(3)
+      .populate('userId', 'fullName avatar role')
+      .lean(),
+    getApprovedStats()
+  ]);
 
   let favoriteRoomIds = [];
   if (req.user) {
@@ -50,7 +58,9 @@ module.exports.index = async (req, res) => {
       categories,
       featuredRooms,
       latestRooms,
-      favoriteRoomIds
+      favoriteRoomIds,
+      reviews,
+      reviewStats
     }
   });
 };
