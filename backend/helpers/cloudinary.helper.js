@@ -1,7 +1,6 @@
 const cloudinary = require('cloudinary').v2;
 const { CloudinaryStorage } = require('multer-storage-cloudinary');
-const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '../.env') });
+require('../configs/env.config');
 
 // Cấu hình Cloudinary tương tự Project-1
 cloudinary.config({

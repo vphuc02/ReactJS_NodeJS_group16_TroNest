@@ -95,6 +95,32 @@ export const adminApi = {
   deleteCategory: async (id) => {
     const res = await api.delete(`/admin/categories/delete/${id}`);
     return res.data;
+  },
+
+  // Quản lý & duyệt bài tìm bạn ghép trọ
+  getRoommates: async (params = {}) => {
+    const res = await api.get('/admin/roommates', { params });
+    return res.data;
+  },
+
+  getRoommateDetail: async (id) => {
+    const res = await api.get(`/admin/roommates/detail/${id}`);
+    return res.data;
+  },
+
+  approveRoommate: async (id) => {
+    const res = await api.post(`/admin/roommates/approve/${id}`);
+    return res.data;
+  },
+
+  rejectRoommate: async (id, reason) => {
+    const res = await api.post(`/admin/roommates/reject/${id}`, { reason });
+    return res.data;
+  },
+
+  deleteRoommate: async (id) => {
+    const res = await api.delete(`/admin/roommates/delete/${id}`);
+    return res.data;
   }
 };
 

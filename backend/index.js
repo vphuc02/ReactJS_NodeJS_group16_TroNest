@@ -1,4 +1,5 @@
-require('dotenv').config();
+require('./configs/env.config');
+const http = require('http');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const path = require('path');
@@ -9,6 +10,7 @@ const { PORT } = require('./configs/system.config');
 const { attachUser } = require('./middlewares/auth.middleware');
 const { csrfProtection, securityHeaders } = require('./middlewares/security.middleware');
 const { errorHandler, notFoundHandler } = require('./middlewares/error.middleware');
+const { initSocket } = require('./services/socket/chat.socket');
 
 const clientRouter = require('./routers/client/index.route');
 const landlordRouter = require('./routers/landlord/index.route');
@@ -114,12 +116,17 @@ app.use(errorHandler);
 const startServer = async () => {
   await connectDB();
 
-  app.listen(PORT, () => {
+  const server = http.createServer(app);
+  initSocket(server);
+
+  server.listen(PORT, () => {
     console.log(`===============================================`);
     console.log(` TroNest REST API Server is running at http://localhost:${PORT}`);
     console.log(` React Frontend:  http://localhost:5173`);
     console.log(`===============================================`);
   });
+
+  return server;
 };
 
 if (require.main === module) {

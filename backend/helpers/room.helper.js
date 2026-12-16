@@ -1,6 +1,7 @@
 const fs = require('fs/promises');
 const path = require('path');
 const Room = require('../models/room.model');
+const RoommatePost = require('../models/roommate-post.model');
 const { isSafeStoredImagePath, isCloudinaryImageUrl } = require('./security.helper');
 const { deleteImage } = require('./cloudinary.helper');
 
@@ -19,9 +20,11 @@ const removeUnreferencedImages = async (imagePaths) => {
   );
 
   for (const imagePath of candidates) {
-    const stillUsed = await Room.exists({
-      $or: [{ thumbnail: imagePath }, { images: imagePath }]
-    });
+    const [usedInRoom, usedInRoommate] = await Promise.all([
+      Room.exists({ $or: [{ thumbnail: imagePath }, { images: imagePath }] }),
+      RoommatePost.exists({ $or: [{ thumbnail: imagePath }, { images: imagePath }] })
+    ]);
+    const stillUsed = Boolean(usedInRoom || usedInRoommate);
 
     if (!stillUsed) {
       if (imagePath.startsWith('/uploads/rooms/')) {

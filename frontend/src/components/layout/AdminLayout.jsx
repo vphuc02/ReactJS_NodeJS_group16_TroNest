@@ -34,6 +34,7 @@ export const AdminLayout = () => {
   const navLinks = [
     { to: '/admin/dashboard', label: 'Bảng Điều Khiển', icon: LayoutDashboard },
     { to: '/admin/rooms', label: 'Duyệt Bài Đăng Phòng', icon: Home },
+    { to: '/admin/roommates', label: 'Duyệt Bài Ghép Trọ', icon: Users },
     { to: '/admin/landlords', label: 'Thẩm Định Chủ Trọ', icon: UserCheck },
     { to: '/admin/users', label: 'Quản Lý Người Dùng', icon: Users },
     { to: '/admin/categories', label: 'Danh Mục Loại Phòng', icon: Tags }
@@ -48,6 +49,10 @@ export const AdminLayout = () => {
 
     if (to === '/admin/rooms') {
       return current.startsWith('/admin/rooms');
+    }
+
+    if (to === '/admin/roommates') {
+      return current.startsWith('/admin/roommates');
     }
 
     if (to === '/admin/landlords') {

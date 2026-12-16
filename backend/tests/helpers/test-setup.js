@@ -1,5 +1,5 @@
 process.env.NODE_ENV = 'test';
-require('dotenv').config();
+require('../../configs/env.config');
 
 const { connectDB, disconnectDB } = require('../../configs/database.config');
 const app = require('../../index');
@@ -10,6 +10,9 @@ const Favorite = require('../../models/favorite.model');
 const ForgotPassword = require('../../models/forgot-password.model');
 const LandlordVerification = require('../../models/landlord-verification.model');
 const PropertyProof = require('../../models/property-proof.model');
+const RoommatePost = require('../../models/roommate-post.model');
+const Conversation = require('../../models/conversation.model');
+const Message = require('../../models/message.model');
 
 let server;
 let baseUrl;
@@ -44,6 +47,21 @@ const clearTestData = async (prefix = 'test') => {
       : Promise.resolve(),
     userIds.length > 0
       ? PropertyProof.deleteMany({ landlordId: { $in: userIds } })
+      : Promise.resolve(),
+    userIds.length > 0
+      ? RoommatePost.deleteMany({ authorId: { $in: userIds } })
+      : Promise.resolve(),
+    userIds.length > 0
+      ? Conversation.find({ participants: { $in: userIds } })
+          .select('_id')
+          .lean()
+          .then(async (convs) => {
+            const cIds = convs.map((c) => c._id);
+            if (cIds.length > 0) {
+              await Message.deleteMany({ conversationId: { $in: cIds } });
+              await Conversation.deleteMany({ _id: { $in: cIds } });
+            }
+          })
       : Promise.resolve(),
     User.deleteMany({ email: { $regex: new RegExp(`@${prefix}\\.tronest\\.com$`, 'i') } }),
     ForgotPassword.deleteMany({ email: { $regex: new RegExp(`@${prefix}\\.tronest\\.com$`, 'i') } }),

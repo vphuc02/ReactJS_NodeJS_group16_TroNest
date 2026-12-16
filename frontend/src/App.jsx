@@ -2,6 +2,8 @@ import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
+import { ChatProvider } from './context/ChatContext';
+import { ChatFloatingWidget } from './components/chat/ChatFloatingWidget';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 
 // Layouts
@@ -20,6 +22,11 @@ import { ResetPasswordPage } from './pages/client/ResetPasswordPage';
 import { FavoritesPage } from './pages/client/FavoritesPage';
 import { ProfilePage } from './pages/client/ProfilePage';
 import { LandlordPublicDetailPage } from './pages/client/LandlordPublicDetailPage';
+import { RoommateListPage } from './pages/client/RoommateListPage';
+import { RoommateDetailPage } from './pages/client/RoommateDetailPage';
+import { RoommateFormPage } from './pages/client/RoommateFormPage';
+import { MyRoommatesPage } from './pages/client/MyRoommatesPage';
+import { MessagesPage } from './pages/client/MessagesPage';
 
 // Landlord Pages
 import { LandlordDashboardPage } from './pages/landlord/LandlordDashboardPage';
@@ -36,6 +43,7 @@ import { AdminRoomListPage } from './pages/admin/AdminRoomListPage';
 import { AdminLandlordListPage } from './pages/admin/AdminLandlordListPage';
 import { AdminUserListPage } from './pages/admin/AdminUserListPage';
 import { AdminCategoryListPage } from './pages/admin/AdminCategoryListPage';
+import { AdminRoommateListPage } from './pages/admin/AdminRoommateListPage';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -50,6 +58,7 @@ export default function App() {
     <BrowserRouter>
       <ScrollToTop />
       <AuthProvider>
+        <ChatProvider>
         <Toaster
           position="top-right"
           toastOptions={{
@@ -90,6 +99,40 @@ export default function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/rooms" element={<RoomListPage />} />
             <Route path="/rooms/detail/:id" element={<RoomDetailPage />} />
+            <Route path="/roommates" element={<RoommateListPage />} />
+            <Route path="/roommates/detail/:id" element={<RoommateDetailPage />} />
+            <Route
+              path="/roommates/my-posts"
+              element={
+                <ProtectedRoute>
+                  <MyRoommatesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/roommates/create"
+              element={
+                <ProtectedRoute>
+                  <RoommateFormPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/roommates/edit/:id"
+              element={
+                <ProtectedRoute>
+                  <RoommateFormPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/messages"
+              element={
+                <ProtectedRoute>
+                  <MessagesPage />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/landlords/:id" element={<LandlordPublicDetailPage />} />
             <Route path="/chu-tro/:id" element={<LandlordPublicDetailPage />} />
             <Route
@@ -124,6 +167,9 @@ export default function App() {
             <Route path="rooms" element={<LandlordRoomListPage />} />
             <Route path="rooms/create" element={<LandlordRoomFormPage />} />
             <Route path="rooms/edit/:id" element={<LandlordRoomFormPage />} />
+            <Route path="roommates" element={<Navigate to="/roommates/my-posts" replace />} />
+            <Route path="roommates/create" element={<Navigate to="/roommates/create" replace />} />
+            <Route path="roommates/*" element={<Navigate to="/roommates/my-posts" replace />} />
             <Route path="verification" element={<LandlordVerificationPage />} />
             <Route path="profile" element={<LandlordProfilePage />} />
             <Route path="cccd-scan" element={<LandlordCccdScanPage />} />
@@ -141,6 +187,7 @@ export default function App() {
             <Route index element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="dashboard" element={<AdminDashboardPage />} />
             <Route path="rooms" element={<AdminRoomListPage />} />
+            <Route path="roommates" element={<AdminRoommateListPage />} />
             <Route path="landlords" element={<AdminLandlordListPage />} />
             <Route path="users" element={<AdminUserListPage />} />
             <Route path="categories" element={<AdminCategoryListPage />} />
@@ -149,6 +196,8 @@ export default function App() {
           {/* CATCH ALL: 404 */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <ChatFloatingWidget />
+        </ChatProvider>
       </AuthProvider>
     </BrowserRouter>
   );

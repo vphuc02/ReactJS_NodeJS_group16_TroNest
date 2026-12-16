@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useChat } from '../../context/ChatContext';
 import { resolveAvatar, handleAvatarError } from '../../utils/avatar';
 
 export const Navbar = () => {
   const { user, isAuthenticated, isLandlord, isAdmin, logout } = useAuth();
+  const { unreadCount, openChatWidget } = useChat();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
 
@@ -70,6 +72,20 @@ export const Navbar = () => {
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-[#D4C2AA] group-hover:bg-[#A67C52] transition-colors"></span>
                 <span>Tất Cả Phòng</span>
+              </NavLink>
+
+              <NavLink
+                to="/roommates"
+                className={({ isActive }) =>
+                  `px-4 py-2 rounded-full text-[13.5px] lg:text-sm font-semibold transition-all duration-200 no-underline flex items-center gap-2 group ${
+                    isActive
+                      ? 'text-[#A67C52] bg-[#F5EFE6]'
+                      : 'text-[#1C1B19] hover:text-[#A67C52] hover:bg-[#F5EFE6]'
+                  }`
+                }
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[#D4C2AA] group-hover:bg-[#A67C52] transition-colors"></span>
+                <span>Tìm Bạn Ghép</span>
               </NavLink>
             </nav>
 
@@ -150,11 +166,26 @@ export const Navbar = () => {
                       </span>
                     </Link>
 
+                    {/* Messages Icon -> Mở khung nhỏ chat ngay trên trang */}
+                    <button
+                      type="button"
+                      onClick={() => openChatWidget()}
+                      title="Tin nhắn trao đổi"
+                      className="relative w-8 h-8 rounded-full border border-[#C59B6D]/60 bg-[#F5EFE6] flex items-center justify-center text-[#8C6239] hover:text-white hover:border-[#8C6239] hover:bg-[#8C6239] transition-all duration-200 shadow-xs cursor-pointer"
+                    >
+                      <i className="fa-solid fa-comments text-xs"></i>
+                      {unreadCount > 0 && (
+                        <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center border border-white">
+                          {unreadCount > 99 ? '99+' : unreadCount}
+                        </span>
+                      )}
+                    </button>
+
                     {/* Favorites Icon */}
                     <Link
                       to="/favorites"
                       title="Phòng yêu thích"
-                      className="w-8 h-8 rounded-full border border-[#E6DFD3] bg-white flex items-center justify-center text-[#6E6A63] hover:text-[#A67C52] hover:border-[#A67C52] hover:bg-[#F5EFE6] transition-all duration-200 no-underline shadow-xs"
+                      className="w-8 h-8 rounded-full border border-rose-200 bg-rose-50 flex items-center justify-center text-rose-500 hover:text-white hover:border-rose-500 hover:bg-rose-500 transition-all duration-200 no-underline shadow-xs"
                     >
                       <i className="fa-solid fa-heart text-xs"></i>
                     </Link>
@@ -163,7 +194,7 @@ export const Navbar = () => {
                     <button
                       onClick={handleLogout}
                       title="Đăng xuất"
-                      className="w-8 h-8 rounded-full border border-[#E6DFD3] bg-white flex items-center justify-center text-[#6E6A63] hover:text-red-600 hover:border-red-300 hover:bg-red-50 transition-all duration-200 no-underline shadow-xs cursor-pointer"
+                      className="w-8 h-8 rounded-full border border-slate-200 bg-slate-100 flex items-center justify-center text-slate-700 hover:text-white hover:border-rose-600 hover:bg-rose-600 transition-all duration-200 no-underline shadow-xs cursor-pointer"
                     >
                       <i className="fa-solid fa-arrow-right-from-bracket text-xs"></i>
                     </button>
@@ -243,6 +274,27 @@ export const Navbar = () => {
                 >
                   Tất Cả Phòng
                 </Link>
+                <Link
+                  to="/roommates"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="px-4 py-2.5 rounded-2xl text-sm font-bold text-[#1C1B19] hover:bg-[#F5EFE6]"
+                >
+                  Tìm Bạn Ghép Trọ
+                </Link>
+                {isAuthenticated && (
+                  <button
+                    type="button"
+                    onClick={() => { setMobileMenuOpen(false); openChatWidget(); }}
+                    className="w-full text-left px-4 py-2.5 rounded-2xl text-sm font-bold text-[#1C1B19] hover:bg-[#F5EFE6] flex items-center justify-between cursor-pointer"
+                  >
+                    <span>Tin Nhắn</span>
+                    {unreadCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px]">
+                        {unreadCount}
+                      </span>
+                    )}
+                  </button>
+                )}
                 <Link
                   to="/favorites"
                   onClick={() => setMobileMenuOpen(false)}

@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('./env.config');
 
 if (!process.env.JWT_SECRET) {
   throw new Error('Missing required environment variable JWT_SECRET');
@@ -24,6 +24,31 @@ module.exports = {
     PENDING: 'PENDING',
     APPROVED: 'APPROVED',
     REJECTED: 'REJECTED'
+  },
+  ROOMMATE_STATUS: {
+    DRAFT: 'DRAFT',
+    PENDING: 'PENDING',
+    APPROVED: 'APPROVED',
+    REJECTED: 'REJECTED',
+    CLOSED: 'CLOSED'
+  },
+  ROOMMATE_POST_TYPES: {
+    HAVE_ROOM: 'HAVE_ROOM',
+    FIND_TOGETHER: 'FIND_TOGETHER'
+  },
+  LIFESTYLE_ENUMS: {
+    GENDER: ['male', 'female', 'other'],
+    PREFERRED_GENDER: ['male', 'female', 'any'],
+    OCCUPATION: ['student', 'worker', 'freelancer', 'other'],
+    PREFERRED_OCCUPATION: ['student', 'worker', 'any'],
+    SLEEP_SCHEDULE: ['early_bird', 'night_owl', 'flexible'],
+    COOKING_HABIT: ['share_cooking', 'cook_separately', 'eat_out'],
+    SMOKING: ['no', 'outside_only', 'yes'],
+    DRINKING: ['no', 'occasionally', 'often'],
+    PETS: ['no', 'ok_with_pets', 'has_pet'],
+    CLEANLINESS: ['very_clean', 'normal', 'relaxed'],
+    GUEST_POLICY: ['no_overnight', 'ask_first', 'free'],
+    NOISE_LEVEL: ['quiet', 'moderate', 'lively']
   },
   LANDLORD_OWNER_TYPES: {
     INDIVIDUAL_OWNER: 'INDIVIDUAL_OWNER',

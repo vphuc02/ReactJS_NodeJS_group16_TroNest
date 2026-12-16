@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { roomApi } from '../../api/roomApi';
 import { favoriteApi } from '../../api/favoriteApi';
 import { useAuth } from '../../context/AuthContext';
+import { useChat } from '../../context/ChatContext';
 import { RoomCard } from '../../components/common/RoomCard';
 import { resolveAvatar, handleAvatarError, handleRoomImageError } from '../../utils/avatar';
 import toast from 'react-hot-toast';
@@ -10,7 +11,8 @@ import toast from 'react-hot-toast';
 export const RoomDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const { openChatWith } = useChat();
 
   const [room, setRoom] = useState(null);
   const [relatedRooms, setRelatedRooms] = useState([]);
@@ -840,6 +842,27 @@ export const RoomDetailPage = () => {
 
               {/* Contact Actions */}
               <div className="space-y-3 pt-1">
+                {room.landlordId?._id && String(room.landlordId._id) !== String(user?._id) && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!isAuthenticated) {
+                        toast.error('Vui lòng đăng nhập để nhắn tin cho chủ trọ!');
+                        navigate(`/login?redirect=${encodeURIComponent(`/rooms/detail/${room._id}`)}`);
+                        return;
+                      }
+                      await openChatWith({
+                        recipientId: room.landlordId._id,
+                        roomId: room._id
+                      });
+                    }}
+                    className="w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
+                  >
+                    <i className="fa-solid fa-comments text-sm text-white"></i>
+                    <span>Nhắn tin trực tiếp qua web</span>
+                  </button>
+                )}
+
                 {room.landlordId?.phone ? (
                   <>
                     {/* Call Button */}

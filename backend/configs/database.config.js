@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-require('dotenv').config();
+require('./env.config');
 
 module.exports.connectDB = async (customUri) => {
   try {
