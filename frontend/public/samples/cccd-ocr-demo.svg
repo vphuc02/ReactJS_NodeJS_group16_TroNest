@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1150" viewBox="0 0 1600 1150">
+  <rect width="1600" height="1000" fill="#f5f0e7"/>
+  <rect x="28" y="28" width="1544" height="1094" rx="42" fill="#fffdf8" stroke="#315e72" stroke-width="8"/>
+  <rect x="48" y="48" width="1504" height="1054" rx="30" fill="none" stroke="#9bb8bf" stroke-width="3"/>
+  <path d="M70 188 H1530" stroke="#315e72" stroke-width="4"/>
+  <text x="800" y="112" text-anchor="middle" font-family="Arial, sans-serif" font-size="30" font-weight="700" letter-spacing="4" fill="#315e72">TÀI LIỆU GIẢ LẬP — KIỂM THỬ NHẬN DẠNG CHỮ</text>
+  <text x="800" y="160" text-anchor="middle" font-family="Arial, sans-serif" font-size="48" font-weight="700" fill="#142f3a">THẺ KIỂM THỬ OCR</text>
+  <rect x="84" y="222" width="1432" height="92" rx="14" fill="#eaf3f4" stroke="#9bb8bf" stroke-width="3"/>
+  <text x="800" y="282" text-anchor="middle" font-family="Arial, sans-serif" font-size="40" font-weight="700" letter-spacing="2" fill="#315e72">ẢNH MẪU DÙNG ĐỂ KIỂM TRA OCR</text>
+
+  <g font-family="Arial, sans-serif" fill="#172c35">
+    <text x="112" y="378" font-size="31" font-weight="700">Số / No.:</text>
+    <text x="500" y="378" font-size="38" font-weight="600">123456789012</text>
+    <path d="M110 405 H1488" stroke="#d5dfe0" stroke-width="2"/>
+
+    <text x="112" y="470" font-size="31" font-weight="700">Họ và tên / Full name:</text>
+    <text x="500" y="470" font-size="38" font-weight="600">Nguyễn Văn Mẫu</text>
+    <path d="M110 497 H1488" stroke="#d5dfe0" stroke-width="2"/>
+
+    <text x="112" y="562" font-size="31" font-weight="700">Ngày sinh / Date of birth:</text>
+    <text x="620" y="562" font-size="38" font-weight="600">01/01/1990</text>
+    <path d="M110 589 H1488" stroke="#d5dfe0" stroke-width="2"/>
+
+    <text x="112" y="654" font-size="31" font-weight="700">Giới tính / Sex:</text>
+    <text x="500" y="654" font-size="38" font-weight="600">Nam</text>
+    <path d="M110 681 H1488" stroke="#d5dfe0" stroke-width="2"/>
+
+    <text x="112" y="746" font-size="31" font-weight="700">Quốc tịch / Nationality:</text>
+    <text x="620" y="746" font-size="38" font-weight="600">Việt Nam</text>
+    <path d="M110 773 H1488" stroke="#d5dfe0" stroke-width="2"/>
+
+    <text x="112" y="838" font-size="31" font-weight="700">Quê quán / Place of origin:</text>
+    <text x="620" y="838" font-size="36" font-weight="600">Phường Minh Họa, Hà Nội</text>
+  </g>
+
+  <g transform="translate(112 900)" font-family="Arial, sans-serif" fill="#172c35">
+    <text x="0" y="0" font-size="31" font-weight="700">Nơi thường trú / Place of residence: Số 1 Đường Kiểm Thử, Hà Nội</text>
+    <text x="0" y="80" font-size="31" font-weight="700">Ngày cấp / Date of issue: 01/01/2025</text>
+    <text x="0" y="160" font-size="31" font-weight="700">Có giá trị đến / Date of expiry: 01/01/2030</text>
+  </g>
+
+</svg>

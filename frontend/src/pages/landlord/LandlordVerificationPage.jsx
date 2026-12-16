@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { landlordApi } from '../../api/landlordApi';
 import { useAuth } from '../../context/AuthContext';
+import { recognizeCccdImage } from '../../utils/cccdOcr';
 import toast from 'react-hot-toast';
 import {
   ShieldCheck,
@@ -32,6 +33,11 @@ const PROPERTY_DOC_OPTIONS = [
   { value: 'SUBLEASE_CONTRACT', label: 'Hợp đồng thuê nguyên căn cho phép cho thuê lại' },
   { value: 'UTILITY_BILL', label: 'Hóa đơn điện / nước đứng tên địa chỉ cho thuê' }
 ];
+
+const toIsoDate = (value = '') => {
+  const match = String(value).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : '';
+};
 
 const DECISION_META = {
   UNSUBMITTED: {
@@ -250,33 +256,36 @@ export const LandlordVerificationPage = () => {
         if (refreshed.code === 200 && refreshed.data) {
           setStatusData(refreshed.data);
         }
-        if (res.ocr) {
-          applyOcrResult(res.ocr);
+
+        if (docType === 'front') {
+          setExtractingOcr(true);
+          try {
+            const fields = await recognizeCccdImage(file);
+            applyOcrResult({
+              status: 'EXTRACTED',
+              message: 'Đã nhận dạng chữ từ ảnh ngay trên trình duyệt. Vui lòng kiểm tra lại.',
+              warnings: [],
+              fields: {
+                fullName: fields.fullName,
+                idNumber: fields.cccdNumber,
+                dob: toIsoDate(fields.dateOfBirth),
+                address: fields.placeOfResidence,
+                issueDate: toIsoDate(fields.issueDate),
+                expiryDate: toIsoDate(fields.expiryDate)
+              }
+            });
+          } catch (ocrError) {
+            setOcrInfo({ status: 'FAILED', message: ocrError.message || 'Chưa đọc được chữ trên ảnh. Bạn có thể nhập thông tin thủ công.' });
+            toast.error(ocrError.message || 'Không thể đọc chữ từ ảnh CCCD. Bạn có thể nhập thông tin thủ công.');
+          } finally {
+            setExtractingOcr(false);
+          }
         }
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Tải ảnh thất bại!');
     } finally {
       setUploadingSlot('');
-    }
-  };
-
-  const handleExtractFromIdCard = async () => {
-    setExtractingOcr(true);
-    try {
-      const res = await landlordApi.extractIdCard();
-      if (res.code === 200 && res.ocr) {
-        applyOcrResult(res.ocr);
-        if (res.ocr.status === 'EXTRACTED') {
-          toast.success(res.ocr.message || 'Đã tự động điền thông tin từ ảnh CCCD!');
-        } else {
-          toast(res.ocr.message || 'Chưa đọc được thông tin từ ảnh CCCD.', { icon: 'ℹ️' });
-        }
-      }
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Không thể trích xuất thông tin từ ảnh CCCD!');
-    } finally {
-      setExtractingOcr(false);
     }
   };
 
@@ -370,13 +379,13 @@ export const LandlordVerificationPage = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#A67C52]">
-            eKYC & Duyệt Tự Động
+            Xác Minh Chủ Trọ
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-serif mt-0.5">
             Xác Minh Tài Khoản Chủ Trọ
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Hoàn tất định danh để hệ thống chấm điểm tự động, kích hoạt quyền đăng phòng và tăng độ tin cậy với khách thuê.
+            Xác minh số điện thoại, thông tin CCCD và giấy tờ cho thuê để kích hoạt quyền đăng phòng.
           </p>
         </div>
 
@@ -401,9 +410,9 @@ export const LandlordVerificationPage = () => {
           },
           {
             step: 'L1',
-            title: 'Định danh CCCD + eKYC',
+            title: 'Xác minh CCCD',
             done: (quota?.level || 0) >= 1,
-            desc: 'Tự duyệt rủi ro thấp • Tối đa 5 tin'
+            desc: 'Gửi CCCD để admin thẩm định'
           },
           {
             step: 'L2',
@@ -568,7 +577,7 @@ export const LandlordVerificationPage = () => {
         )}
       </section>
 
-      {/* BƯỚC 2: ĐỊNH DANH CCCD & eKYC TỰ ĐỘNG (L1) */}
+      {/* BƯỚC 2: XÁC MINH CCCD (L1) */}
       <form
         onSubmit={handleSubmitKyc}
         className="bg-white rounded-3xl border border-[#E6DFD3] p-5 sm:p-6 shadow-xs space-y-5"
@@ -580,7 +589,7 @@ export const LandlordVerificationPage = () => {
             </div>
             <div>
               <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                Bước 2 (L1): Định danh CCCD gắn chip & Chấm điểm tự động
+                Bước 2 (L1): Xác minh thông tin CCCD
               </h2>
               <p className="text-[11px] text-slate-500">
                 Ảnh giấy tờ được lưu trong kho bảo mật riêng tư (Private Storage) và số CCCD được mã hóa AES-256-GCM.
@@ -616,16 +625,14 @@ export const LandlordVerificationPage = () => {
           </div>
         </div>
 
-        {/* Upload 3 ảnh giấy tờ private */}
+        {/* Upload ảnh CCCD mặt trước */}
         <div className="space-y-2">
           <label className="text-xs font-bold text-slate-700 block">
-            Tải ảnh CCCD gắn chip & Ảnh chân dung Selfie (rõ nét, không lóa sáng) *
+            Tải ảnh mặt trước CCCD (rõ nét, không lóa sáng) *
           </label>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4">
             {[
-              { slot: 'front', title: 'CCCD Mặt Trước', meta: verification?.idCard?.frontFile },
-              { slot: 'back', title: 'CCCD Mặt Sau', meta: verification?.idCard?.backFile },
-              { slot: 'selfie', title: 'Ảnh Selfie cầm CCCD', meta: verification?.idCard?.selfieFile }
+              { slot: 'front', title: 'CCCD mặt trước', meta: verification?.idCard?.frontFile }
             ].map((item) => (
               <div
                 key={item.slot}
@@ -674,7 +681,11 @@ export const LandlordVerificationPage = () => {
                     accept="image/jpeg,image/png,image/webp"
                     className="hidden"
                     disabled={Boolean(uploadingSlot)}
-                    onChange={(e) => handleUploadDoc(item.slot, e.target.files?.[0])}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      handleUploadDoc(item.slot, file);
+                    }}
                   />
                 </label>
               </div>
@@ -687,13 +698,13 @@ export const LandlordVerificationPage = () => {
           <div className="space-y-0.5 text-xs">
             <p className="font-bold text-slate-900 flex items-center gap-1.5">
               <ScanLine className="w-4 h-4 text-[#8C6239]" />
-              <span>Tự động trích xuất thông tin từ ảnh CCCD (OCR AI)</span>
+              <span>Tự động đọc chữ từ ảnh CCCD (OCR tiếng Việt)</span>
             </p>
             <p className="text-[11px] text-slate-600">
-              {uploadingSlot === 'front' || uploadingSlot === 'back' || extractingOcr
+              {uploadingSlot === 'front' || extractingOcr
                 ? 'Đang phân tích ảnh CCCD và tự động điền thông tin...'
                 : ocrInfo?.message ||
-                  'Khi bạn tải ảnh CCCD mặt trước/mặt sau, hệ thống sẽ tự động đọc và điền thông tin bên dưới. Bạn luôn có thể kiểm tra và chỉnh sửa lại.'}
+                  'Ảnh được OCR ngay trên trình duyệt, không cần API key. Vì không dùng ảnh selfie để đối chiếu khuôn mặt, hồ sơ sẽ được admin thẩm định thủ công.'}
             </p>
             {ocrInfo?.warnings?.length > 0 && (
               <p className="text-[11px] text-amber-700 font-medium pt-0.5">
@@ -701,17 +712,6 @@ export const LandlordVerificationPage = () => {
               </p>
             )}
           </div>
-          {(verification?.idCard?.frontFile?.key || verification?.idCard?.backFile?.key) && (
-            <button
-              type="button"
-              disabled={extractingOcr || Boolean(uploadingSlot)}
-              onClick={handleExtractFromIdCard}
-              className="px-4 py-2 rounded-xl bg-white border border-[#A67C52] text-[#8C6239] hover:bg-[#8C6239] hover:text-white text-xs font-bold cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5 shrink-0 transition-colors"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>{extractingOcr ? 'Đang quét CCCD...' : 'Quét & tự điền lại'}</span>
-            </button>
-          )}
         </div>
 
         {/* Form thông tin CCCD */}
@@ -721,7 +721,7 @@ export const LandlordVerificationPage = () => {
               <span>Họ và tên trên CCCD *</span>
               {autoFilledFields.fullName && (
                 <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md">
-                  ✨ AI tự điền
+                  ✨ OCR tự điền
                 </span>
               )}
             </label>
@@ -745,7 +745,7 @@ export const LandlordVerificationPage = () => {
               </span>
               {autoFilledFields.idNumber && (
                 <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md">
-                  ✨ AI tự điền
+                  ✨ OCR tự điền
                 </span>
               )}
             </label>
@@ -766,7 +766,7 @@ export const LandlordVerificationPage = () => {
               <span>Ngày sinh *</span>
               {autoFilledFields.dob && (
                 <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md">
-                  ✨ AI tự điền
+                  ✨ OCR tự điền
                 </span>
               )}
             </label>
@@ -785,7 +785,7 @@ export const LandlordVerificationPage = () => {
               <span>Ngày cấp CCCD</span>
               {autoFilledFields.issueDate && (
                 <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md">
-                  ✨ AI tự điền
+                  ✨ OCR tự điền
                 </span>
               )}
             </label>
@@ -803,7 +803,7 @@ export const LandlordVerificationPage = () => {
               <span>Ngày hết hạn CCCD *</span>
               {autoFilledFields.expiryDate && (
                 <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md">
-                  ✨ AI tự điền
+                  ✨ OCR tự điền
                 </span>
               )}
             </label>
@@ -822,7 +822,7 @@ export const LandlordVerificationPage = () => {
               <span>Địa chỉ thường trú *</span>
               {autoFilledFields.address && (
                 <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md">
-                  ✨ AI tự điền
+                  ✨ OCR tự điền
                 </span>
               )}
             </label>
