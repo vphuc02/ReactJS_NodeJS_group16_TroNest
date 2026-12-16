@@ -70,30 +70,22 @@ const runHardChecks = ({ verification, rawIdNumber, consentAccepted }) => {
       : 'Bạn cần xác thực số điện thoại bằng mã OTP trước khi nộp hồ sơ.'
   });
 
-  const hasAllDocs = Boolean(
-    verification.idCard?.frontFile?.key &&
-      verification.idCard?.backFile?.key &&
-      verification.idCard?.selfieFile?.key
-  );
+  const hasFrontPhoto = Boolean(verification.idCard?.frontFile?.key);
   checks.push({
     code: 'REQUIRED_DOCUMENTS',
-    passed: hasAllDocs,
-    severity: hasAllDocs ? 'info' : 'high',
+    passed: hasFrontPhoto,
+    severity: hasFrontPhoto ? 'info' : 'high',
     score: 0,
-    message: hasAllDocs
-      ? 'Đã tải lên đủ 3 ảnh: CCCD mặt trước, mặt sau và ảnh chân dung selfie.'
-      : 'Vui lòng tải lên đầy đủ ảnh CCCD mặt trước, CCCD mặt sau và ảnh chân dung selfie.'
+    message: hasFrontPhoto
+      ? 'Đã tải lên ảnh CCCD mặt trước.'
+      : 'Vui lòng tải lên ảnh CCCD mặt trước.'
   });
 
-  const files = [
-    { label: 'CCCD mặt trước', file: verification.idCard?.frontFile },
-    { label: 'CCCD mặt sau', file: verification.idCard?.backFile },
-    { label: 'Ảnh selfie', file: verification.idCard?.selfieFile }
-  ];
+  const files = [{ label: 'CCCD mặt trước', file: verification.idCard?.frontFile }];
   const lowQualityFiles = files.filter(
     ({ file }) => file?.key && ((file.width || 0) < 200 || (file.height || 0) < 150 || (file.sharpness || 0) < 5)
   );
-  const imageQualityPassed = hasAllDocs && lowQualityFiles.length === 0;
+  const imageQualityPassed = hasFrontPhoto && lowQualityFiles.length === 0;
   checks.push({
     code: 'IMAGE_MIN_QUALITY',
     passed: imageQualityPassed,
@@ -321,9 +313,7 @@ const evaluateLandlordVerification = async ({
     },
     user,
     files: {
-      frontFile: verification.idCard.frontFile,
-      backFile: verification.idCard.backFile,
-      selfieFile: verification.idCard.selfieFile
+      frontFile: verification.idCard.frontFile
     }
   });
 
@@ -339,17 +329,22 @@ const evaluateLandlordVerification = async ({
     riskReasons.push(`[+${sig.score}] ${sig.message}`);
   }
 
-  if (ekyc.faceMatchScore < 80) {
+  const hasFaceEvidence = Number.isFinite(ekyc.faceMatchScore);
+  const hasLivenessEvidence = Number.isFinite(ekyc.livenessScore);
+  if (hasFaceEvidence && ekyc.faceMatchScore < 80) {
     score += 40;
     riskReasons.push(`[+40] Điểm khớp khuôn mặt eKYC thấp (${ekyc.faceMatchScore}% < 80%).`);
-  } else if (ekyc.faceMatchScore < 90) {
+  } else if (hasFaceEvidence && ekyc.faceMatchScore < 90) {
     score += 15;
     riskReasons.push(`[+15] Điểm khớp khuôn mặt eKYC ở mức trung bình (${ekyc.faceMatchScore}%).`);
   }
 
-  if (ekyc.livenessScore < 75) {
+  if (hasLivenessEvidence && ekyc.livenessScore < 75) {
     score += 50;
     riskReasons.push(`[+50] Điểm xác thực người thật (liveness) thấp (${ekyc.livenessScore}%).`);
+  }
+  if (!hasFaceEvidence || !hasLivenessEvidence) {
+    riskReasons.push('Không có ảnh selfie để đối chiếu khuôn mặt và người thật; hồ sơ được chuyển admin thẩm định thủ công.');
   }
 
   if (ekyc.tamperFlags.length > 0) {
@@ -364,11 +359,7 @@ const evaluateLandlordVerification = async ({
     );
   }
 
-  const minSharpness = Math.min(
-    verification.idCard.frontFile?.sharpness || 0,
-    verification.idCard.backFile?.sharpness || 0,
-    verification.idCard.selfieFile?.sharpness || 0
-  );
+  const minSharpness = verification.idCard.frontFile?.sharpness || 0;
   if (minSharpness < 20) {
     score += 15;
     riskReasons.push(`[+15] Độ sắc nét ảnh giấy tờ ở mức thấp (${minSharpness}).`);
@@ -396,6 +387,8 @@ const evaluateLandlordVerification = async ({
     decision = VERIFICATION_DECISIONS.HIGH_RISK;
   } else if (
     riskScore < 20 &&
+    hasFaceEvidence &&
+    hasLivenessEvidence &&
     ekyc.faceMatchScore >= 90 &&
     ekyc.livenessScore >= 85 &&
     ekyc.tamperFlags.length === 0

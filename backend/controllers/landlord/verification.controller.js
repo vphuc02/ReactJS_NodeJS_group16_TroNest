@@ -328,24 +328,12 @@ module.exports.uploadDoc = async (req, res) => {
 
   const sharpnessWarning =
     req.privateFile.sharpness < 20
-      ? 'Ảnh hơi mờ, bạn có thể chụp lại rõ nét hơn để tăng tỷ lệ duyệt tự động.'
+      ? 'Ảnh hơi mờ, bạn có thể chụp lại rõ nét hơn để admin kiểm tra thuận tiện hơn.'
       : '';
-
-  // Tự động đọc OCR CCCD để auto-fill form khi chủ trọ tải lên ảnh mặt trước hoặc mặt sau
-  let ocrResult = null;
-  if (docType === 'front' || docType === 'back') {
-    ocrResult = await extractIdCardFieldsFromImages({
-      frontFile: verification.idCard?.frontFile,
-      backFile: verification.idCard?.backFile
-    });
-  }
 
   return res.json({
     code: 200,
-    message:
-      ocrResult?.status === 'EXTRACTED'
-        ? `Tải ảnh thành công! ${ocrResult.message}`
-        : 'Tải lên tài liệu vào kho lưu trữ bảo mật thành công!',
+    message: 'Tải lên tài liệu vào kho lưu trữ bảo mật thành công!',
     warning: sharpnessWarning,
     file: {
       docType,
@@ -354,8 +342,7 @@ module.exports.uploadDoc = async (req, res) => {
       height: req.privateFile.height,
       sharpness: req.privateFile.sharpness,
       uploadedAt: req.privateFile.uploadedAt
-    },
-    ocr: ocrResult
+    }
   });
 };
 
@@ -363,8 +350,7 @@ module.exports.uploadDoc = async (req, res) => {
 module.exports.extractIdCard = async (req, res) => {
   const verification = await getOrCreateVerification(req.user);
   const ocrResult = await extractIdCardFieldsFromImages({
-    frontFile: verification.idCard?.frontFile,
-    backFile: verification.idCard?.backFile
+    frontFile: verification.idCard?.frontFile
   });
 
   if (ocrResult.status === 'NO_IMAGE') {

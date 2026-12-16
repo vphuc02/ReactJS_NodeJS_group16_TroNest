@@ -34,7 +34,6 @@ import { LandlordRoomListPage } from './pages/landlord/LandlordRoomListPage';
 import { LandlordRoomFormPage } from './pages/landlord/LandlordRoomFormPage';
 import { LandlordProfilePage } from './pages/landlord/LandlordProfilePage';
 import { LandlordVerificationPage } from './pages/landlord/LandlordVerificationPage';
-import { LandlordCccdScanPage } from './pages/landlord/LandlordCccdScanPage';
 
 // Admin Pages
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
@@ -44,6 +43,7 @@ import { AdminLandlordListPage } from './pages/admin/AdminLandlordListPage';
 import { AdminUserListPage } from './pages/admin/AdminUserListPage';
 import { AdminCategoryListPage } from './pages/admin/AdminCategoryListPage';
 import { AdminRoommateListPage } from './pages/admin/AdminRoommateListPage';
+import { AdminReviewListPage } from './pages/admin/AdminReviewListPage';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -172,7 +172,7 @@ export default function App() {
             <Route path="roommates/*" element={<Navigate to="/roommates/my-posts" replace />} />
             <Route path="verification" element={<LandlordVerificationPage />} />
             <Route path="profile" element={<LandlordProfilePage />} />
-            <Route path="cccd-scan" element={<LandlordCccdScanPage />} />
+            <Route path="cccd-scan" element={<Navigate to="/landlord/verification" replace />} />
           </Route>
 
           {/* ADMIN PORTAL ROUTES */}
@@ -191,6 +191,7 @@ export default function App() {
             <Route path="landlords" element={<AdminLandlordListPage />} />
             <Route path="users" element={<AdminUserListPage />} />
             <Route path="categories" element={<AdminCategoryListPage />} />
+            <Route path="reviews" element={<AdminReviewListPage />} />
           </Route>
 
           {/* CATCH ALL: 404 */}

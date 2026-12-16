@@ -3,7 +3,6 @@ import toast from 'react-hot-toast';
 import {
   ScanLine,
   Upload,
-  Sparkles,
   RotateCcw,
   CheckCircle2,
   AlertTriangle,
@@ -14,6 +13,7 @@ import {
 } from 'lucide-react';
 import { profileApi } from '../../api/profileApi';
 import { useAuth } from '../../context/AuthContext';
+import { recognizeCccdImage } from '../../utils/cccdOcr';
 
 const buildInitialCccdData = (identity) => ({
   cccdNumber: identity?.cccdNumber || '',
@@ -59,6 +59,7 @@ export const CccdScanSection = ({ onApplyToProfile }) => {
     setErrorMessage('');
     setHasScanned(false);
     setModelUsed('');
+    setScanMethod('manual');
 
     const reader = new FileReader();
     reader.onloadend = () => {
@@ -89,35 +90,17 @@ export const CccdScanSection = ({ onApplyToProfile }) => {
     setErrorMessage('');
 
     try {
-      const formData = new FormData();
-      formData.append('cccdImage', selectedFile);
+      const extracted = await recognizeCccdImage(selectedFile, (progress) =>
+        setModelUsed(`OCR tiếng Việt ${Math.round(progress * 100)}%`)
+      );
 
-      const res = await profileApi.scanCccd(formData);
-      if (res.code === 200 && res.data) {
-        setScanResult({
-          cccdNumber: res.data.cccdNumber || '',
-          fullName: res.data.fullName || '',
-          dateOfBirth: res.data.dateOfBirth || '',
-          gender: res.data.gender || '',
-          nationality: res.data.nationality || '',
-          placeOfOrigin: res.data.placeOfOrigin || '',
-          placeOfResidence: res.data.placeOfResidence || '',
-          issueDate: res.data.issueDate || '',
-          expiryDate: res.data.expiryDate || ''
-        });
-        setScanMethod('ai');
-        setModelUsed(res.modelUsed || '');
-        setHasScanned(true);
-        toast.success(res.message || 'Quét thông tin CCCD thành công!');
-      } else {
-        const msg = res.message || 'Không thể trích xuất thông tin CCCD.';
-        setErrorMessage(msg);
-        toast.error(msg);
-      }
+      setScanResult(extracted);
+      setScanMethod('ocr');
+      setModelUsed('Tesseract.js · OCR tại trình duyệt');
+      setHasScanned(true);
+      toast.success('Đã đọc chữ trên ảnh CCCD. Vui lòng kiểm tra và sửa lại thông tin trước khi lưu.');
     } catch (err) {
-      const msg =
-        err.response?.data?.message ||
-        'Có lỗi xảy ra khi gọi AI quét CCCD. Vui lòng thử lại!';
+      const msg = err.message || 'Không thể nhận dạng chữ trên ảnh CCCD. Vui lòng thử lại hoặc nhập thông tin thủ công.';
       setErrorMessage(msg);
       toast.error(msg);
     } finally {
@@ -141,7 +124,7 @@ export const CccdScanSection = ({ onApplyToProfile }) => {
         placeOfResidence: scanResult.placeOfResidence.trim(),
         issueDate: scanResult.issueDate.trim(),
         expiryDate: scanResult.expiryDate.trim(),
-        scanMethod: hasScanned ? 'ai' : scanMethod || 'manual',
+        scanMethod: hasScanned ? scanMethod : scanMethod || 'manual',
         syncToProfile
       });
 
@@ -169,6 +152,7 @@ export const CccdScanSection = ({ onApplyToProfile }) => {
     setHasScanned(false);
     setModelUsed('');
     setErrorMessage('');
+    setScanMethod(user?.identity?.scanMethod || 'manual');
   };
 
   const handleFieldChange = (field, value) => {
@@ -182,10 +166,10 @@ export const CccdScanSection = ({ onApplyToProfile }) => {
         <div>
           <h2 className="font-serif text-2xl font-bold text-[#1C1B19] flex items-center gap-2.5 m-0">
             <ScanLine className="w-6 h-6 text-[#A67C52]" />
-            <span>Scan CCCD Bằng AI</span>
+            <span>OCR CCCD</span>
           </h2>
           <p className="text-xs text-[#6E6A63] mt-1 mb-0">
-            Tải lên ảnh CCCD để AI tự động trích xuất thông tin, kiểm tra lại và lưu xác thực.
+            Nhận dạng chữ in trên ảnh CCCD ngay trong trình duyệt bằng OCR tiếng Việt. Ảnh không cần có mã QR và không cần API key. Vui lòng kiểm tra lại kết quả trước khi lưu.
           </p>
         </div>
 
@@ -263,12 +247,12 @@ export const CccdScanSection = ({ onApplyToProfile }) => {
               {scanning ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Đang quét AI...</span>
+                  <span>Đang nhận dạng chữ...</span>
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4" />
-                  <span>Quét CCCD bằng AI</span>
+                  <ScanLine className="w-4 h-4" />
+                  <span>Quét chữ trên ảnh</span>
                 </>
               )}
             </button>
@@ -299,7 +283,7 @@ export const CccdScanSection = ({ onApplyToProfile }) => {
               <div>
                 <p className="font-bold m-0">Đã trích xuất thông tin thành công!</p>
                 <p className="text-[11px] text-emerald-700 mt-0.5 mb-0">
-                  Model sử dụng: <span className="font-mono font-semibold">{modelUsed || 'gemini'}</span>. Vui lòng kiểm tra và bấm <strong>Xác nhận & Lưu CCCD</strong>.
+                  Cách quét: <span className="font-mono font-semibold">{modelUsed || 'OCR tiếng Việt'}</span>. Vui lòng kiểm tra và bấm <strong>Xác nhận & Lưu CCCD</strong>.
                 </p>
               </div>
             </div>

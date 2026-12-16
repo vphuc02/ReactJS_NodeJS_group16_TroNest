@@ -93,7 +93,7 @@ const userSchema = new Schema(
       placeOfResidence: { type: String, trim: true, default: '' },
       issueDate: { type: String, trim: true, default: '' },
       expiryDate: { type: String, trim: true, default: '' },
-      scanMethod: { type: String, enum: ['ai', 'manual', ''], default: '' },
+      scanMethod: { type: String, enum: ['ai', 'ocr', 'qr', 'manual', ''], default: '' },
       isVerified: { type: Boolean, default: false },
       verifiedAt: { type: Date, default: null }
     }

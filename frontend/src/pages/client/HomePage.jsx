@@ -1,7 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { roomApi } from '../../api/roomApi';
+import { reviewApi } from '../../api/reviewApi';
+import { useAuth } from '../../context/AuthContext';
 import { RoomCard } from '../../components/common/RoomCard';
+import { PlatformReviewModal } from '../../components/reviews/PlatformReviewModal';
+import { resolveAvatar, handleAvatarError } from '../../utils/avatar';
 import toast from 'react-hot-toast';
 
 const DEFAULT_CATEGORIES = [
@@ -104,14 +108,47 @@ const DEFAULT_FEATURED_ROOMS = [
   }
 ];
 
+const DEFAULT_REVIEWS = [
+  {
+    _id: 'default-rev-1',
+    rating: 5,
+    content: 'Mình tìm được căn studio gần trường chỉ sau 1 buổi chiều trên TroNest. Hình ảnh trên web giống hệt thực tế, giá điện nước ghi rõ ràng nên cực kỳ yên tâm.',
+    authorLabel: 'Sinh viên Đại học Quốc gia',
+    userRole: 'CUSTOMER',
+    userId: { fullName: 'Minh Anh' }
+  },
+  {
+    _id: 'default-rev-2',
+    rating: 5,
+    content: 'Giao diện sang trọng, dễ lọc theo khu vực và mức giá. Mình thích nhất tính năng liên hệ trực tiếp Zalo với chủ nhà đã xác thực mà không phải qua môi giới.',
+    authorLabel: 'Chuyên viên Thiết kế Nội thất',
+    userRole: 'CUSTOMER',
+    userId: { fullName: 'Hoàng Nam' }
+  },
+  {
+    _id: 'default-rev-3',
+    rating: 5,
+    content: 'Từ khi đăng phòng lên TroNest, tòa căn hộ mini của tôi luôn lấp đầy nhanh chóng. Khách thuê văn minh, lịch sự và quy trình duyệt tin rất chuyên nghiệp.',
+    authorLabel: 'Chủ hệ thống Căn hộ Studio',
+    userRole: 'LANDLORD',
+    userId: { fullName: 'Cô Thanh Hương' }
+  }
+];
+
 export const HomePage = () => {
+  const { isAuthenticated, isAdmin } = useAuth();
   const [data, setData] = useState({
     categories: DEFAULT_CATEGORIES,
     featuredRooms: DEFAULT_FEATURED_ROOMS,
     latestRooms: [],
-    favoriteRoomIds: []
+    favoriteRoomIds: [],
+    reviews: [],
+    reviewStats: { averageRating: 0, totalCount: 0 }
   });
   const [_loading, setLoading] = useState(false);
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [showAllReviews, setShowAllReviews] = useState(false);
+  const [loadingMoreReviews, setLoadingMoreReviews] = useState(false);
 
   // Search filter states
   const [keyword, setKeyword] = useState('');
@@ -143,7 +180,9 @@ export const HomePage = () => {
             categories: (res.data.categories && res.data.categories.length > 0) ? res.data.categories : prev.categories,
             featuredRooms: (res.data.featuredRooms && res.data.featuredRooms.length > 0) ? res.data.featuredRooms : prev.featuredRooms,
             latestRooms: res.data.latestRooms || prev.latestRooms,
-            favoriteRoomIds: res.data.favoriteRoomIds || prev.favoriteRoomIds
+            favoriteRoomIds: res.data.favoriteRoomIds || prev.favoriteRoomIds,
+            reviews: res.data.reviews || prev.reviews,
+            reviewStats: res.data.reviewStats || prev.reviewStats
           }));
           setTimeout(() => {
             if (window.AOS) window.AOS.refresh();
@@ -289,6 +328,40 @@ export const HomePage = () => {
       { timeout: 10000, enableHighAccuracy: true }
     );
   };
+
+  const handleOpenReviewModal = () => {
+    if (!isAuthenticated) {
+      toast('Vui lòng đăng nhập để gửi đánh giá về TroNest!');
+      navigate('/login');
+      return;
+    }
+    setReviewModalOpen(true);
+  };
+
+  const refreshReviews = async (expand = showAllReviews) => {
+    try {
+      const res = await reviewApi.getPublicReviews({ limit: expand ? 12 : 3 });
+      if (res.code === 200 && res.data) {
+        setData((prev) => ({
+          ...prev,
+          reviews: res.data.reviews || [],
+          reviewStats: res.data.stats || prev.reviewStats
+        }));
+      }
+    } catch {
+      // Ignored
+    }
+  };
+
+  const handleLoadMoreReviews = async () => {
+    setLoadingMoreReviews(true);
+    setShowAllReviews(true);
+    await refreshReviews(true);
+    setLoadingMoreReviews(false);
+  };
+
+  const displayedReviews = data.reviews?.length > 0 ? data.reviews : DEFAULT_REVIEWS;
+  const hasLiveReviews = (data.reviewStats?.totalCount || 0) > 0;
 
   const catBgImages = [
     '/client/assets/images/hero-banners/banner-1.png',
@@ -507,43 +580,43 @@ export const HomePage = () => {
         </div>
       </section>
 
-      {/* 2. SECTION: ABOUT TRONEST (Editorial Split Section with 3 Arched Pillars) */}
-      <section className="hotelier-about-section">
-        <div className="container">
-          <div className="hotelier-about-grid">
-            <div className="hotelier-about-content" data-aos="fade-right">
-              <span className="hotelier-eyebrow">VỀ TRONEST • HOSPITALITY LIVING</span>
-              <h2 className="hotelier-section-title">
-                About TroNest —<br />
-                Nghệ Thuật Của Sự An Cư.
-              </h2>
-              <p className="hotelier-about-desc">
-                Lấy cảm hứng từ tiêu chuẩn lưu trú khách sạn boutique cao cấp, TroNest mang đến trải nghiệm tìm kiếm phòng trọ, căn hộ studio và nhà nguyên căn minh bạch, chuẩn xác. Mỗi không gian trên hệ thống đều được chọn lọc kỹ lưỡng, xác thực chủ nhà và niêm yết chi phí rõ ràng.
-              </p>
-              <div className="hotelier-about-actions">
-                <Link to="/rooms" className="btn-hotelier btn-hotelier-outline no-underline">
-                  <span>Tìm Hiểu Thêm</span>
-                  <span className="btn-hotelier-icon">
-                    <i className="fa-solid fa-arrow-right"></i>
-                  </span>
-                </Link>
-              </div>
-            </div>
-
-            <div className="hotelier-about-pillars" data-aos="fade-left" data-aos-delay="100">
-              <div className="hotelier-pillar-card">
-                <img src="/client/assets/images/hero-banners/banner-1.png" alt="Không gian phòng trọ gác lửng tinh tế" loading="lazy" />
-              </div>
-              <div className="hotelier-pillar-card pillar-offset">
-                <img src="/client/assets/images/hero-banners/banner-2.png" alt="Nội thất studio ấm cúng hiện đại" loading="lazy" />
-              </div>
-              <div className="hotelier-pillar-card">
-                <img src="/client/assets/images/hero-banners/banner-4.png" alt="Kiến trúc căn hộ dịch vụ cao cấp" loading="lazy" />
+      {/* 2. SECTION: FEATURED ROOMS */}
+      {data.featuredRooms?.length > 0 && (
+        <section className="client-clean-077 hotelier-featured-section" data-aos="fade-up">
+          <div className="hotelier-bronze-banner">
+            <div className="container" data-aos="fade-up">
+              <div className="text-center max-w-2xl mx-auto">
+                <span className="hotelier-eyebrow text-[#FAF7F2]/85">CHOOSE YOUR SPACE • TUYỂN CHỌN ĐẶC BIỆT</span>
+                <h2 className="hotelier-bronze-banner-title">Không Gian Lưu Trú Nổi Bật Nhất</h2>
+                <p className="hotelier-bronze-banner-sub">
+                  Những căn phòng có vị trí thuận tiện, thiết kế thẩm mỹ và được cộng đồng người thuê đánh giá cao nhất tuần qua.
+                </p>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+
+          <div className="container hotelier-featured-container" data-aos="fade-up" data-aos-delay="100">
+            <div className="rooms-grid client-clean-082">
+              {data.featuredRooms.map((room) => (
+                <RoomCard
+                  key={room._id}
+                  room={room}
+                  isFavorited={data.favoriteRoomIds?.includes(room._id)}
+                />
+              ))}
+            </div>
+
+            <div className="text-center mt-10" data-aos="fade-up">
+              <Link to="/rooms" className="btn-hotelier btn-hotelier-bronze no-underline">
+                <span>Xem Tất Cả Phòng Nổi Bật ({data.featuredRooms.length}+)</span>
+                <span className="btn-hotelier-icon">
+                  <i className="fa-solid fa-arrow-right"></i>
+                </span>
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 3. SECTION: WARM BRONZE AMENITY & SERVICE STRIP */}
       <section className="hotelier-bronze-strip">
@@ -761,43 +834,43 @@ export const HomePage = () => {
         </section>
       )}
 
-      {/* 6. SECTION: FEATURED ROOMS */}
-      {data.featuredRooms?.length > 0 && (
-        <section className="client-clean-077 hotelier-featured-section" data-aos="fade-up">
-          <div className="hotelier-bronze-banner">
-            <div className="container" data-aos="fade-up">
-              <div className="text-center max-w-2xl mx-auto">
-                <span className="hotelier-eyebrow text-[#FAF7F2]/85">CHOOSE YOUR SPACE • TUYỂN CHỌN ĐẶC BIỆT</span>
-                <h2 className="hotelier-bronze-banner-title">Không Gian Lưu Trú Nổi Bật Nhất</h2>
-                <p className="hotelier-bronze-banner-sub">
-                  Những căn phòng có vị trí thuận tiện, thiết kế thẩm mỹ và được cộng đồng người thuê đánh giá cao nhất tuần qua.
-                </p>
+      {/* 6. SECTION: ABOUT TRONEST (Editorial Split Section with 3 Arched Pillars) */}
+      <section className="hotelier-about-section">
+        <div className="container">
+          <div className="hotelier-about-grid">
+            <div className="hotelier-about-content" data-aos="fade-right">
+              <span className="hotelier-eyebrow">VỀ TRONEST • HOSPITALITY LIVING</span>
+              <h2 className="hotelier-section-title">
+                About TroNest —<br />
+                Nghệ Thuật Của Sự An Cư.
+              </h2>
+              <p className="hotelier-about-desc">
+                Lấy cảm hứng từ tiêu chuẩn lưu trú khách sạn boutique cao cấp, TroNest mang đến trải nghiệm tìm kiếm phòng trọ, căn hộ studio và nhà nguyên căn minh bạch, chuẩn xác. Mỗi không gian trên hệ thống đều được chọn lọc kỹ lưỡng, xác thực chủ nhà và niêm yết chi phí rõ ràng.
+              </p>
+              <div className="hotelier-about-actions">
+                <Link to="/rooms" className="btn-hotelier btn-hotelier-outline no-underline">
+                  <span>Tìm Hiểu Thêm</span>
+                  <span className="btn-hotelier-icon">
+                    <i className="fa-solid fa-arrow-right"></i>
+                  </span>
+                </Link>
+              </div>
+            </div>
+
+            <div className="hotelier-about-pillars" data-aos="fade-left" data-aos-delay="100">
+              <div className="hotelier-pillar-card">
+                <img src="/client/assets/images/hero-banners/banner-1.png" alt="Không gian phòng trọ gác lửng tinh tế" loading="lazy" />
+              </div>
+              <div className="hotelier-pillar-card pillar-offset">
+                <img src="/client/assets/images/hero-banners/banner-2.png" alt="Nội thất studio ấm cúng hiện đại" loading="lazy" />
+              </div>
+              <div className="hotelier-pillar-card">
+                <img src="/client/assets/images/hero-banners/banner-4.png" alt="Kiến trúc căn hộ dịch vụ cao cấp" loading="lazy" />
               </div>
             </div>
           </div>
-
-          <div className="container hotelier-featured-container" data-aos="fade-up" data-aos-delay="100">
-            <div className="rooms-grid client-clean-082">
-              {data.featuredRooms.map((room) => (
-                <RoomCard
-                  key={room._id}
-                  room={room}
-                  isFavorited={data.favoriteRoomIds?.includes(room._id)}
-                />
-              ))}
-            </div>
-
-            <div className="text-center mt-10" data-aos="fade-up">
-              <Link to="/rooms" className="btn-hotelier btn-hotelier-bronze no-underline">
-                <span>Xem Tất Cả Phòng Nổi Bật ({data.featuredRooms.length}+)</span>
-                <span className="btn-hotelier-icon">
-                  <i className="fa-solid fa-arrow-right"></i>
-                </span>
-              </Link>
-            </div>
-          </div>
-        </section>
-      )}
+        </div>
+      </section>
 
       {/* 7. SECTION: LATEST ROOMS (Phòng Trọ Mới Đăng) */}
       {data.latestRooms?.length > 0 && (
@@ -840,60 +913,111 @@ export const HomePage = () => {
               <span className="hotelier-eyebrow text-[#C59B6D]">WHAT PEOPLE SAY ABOUT US</span>
               <h2 className="hotelier-testi-title">Khách Thuê & Chủ Trọ Nói Gì Về TroNest</h2>
             </div>
-            <div className="hotelier-testi-rating-box">
-              <span className="testi-stars">★★★★★</span>
-              <span className="testi-score">4.9 / 5.0 Đánh giá hài lòng</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="hotelier-testi-rating-box">
+                <span className="testi-stars">★★★★★</span>
+                <span className="testi-score">
+                  {hasLiveReviews
+                    ? `${data.reviewStats.averageRating.toFixed(1)} / 5.0 (${data.reviewStats.totalCount} đánh giá)`
+                    : '4.9 / 5.0 Đánh giá hài lòng'}
+                </span>
+              </div>
+
+              {isAdmin ? (
+                <Link to="/admin/reviews" className="btn-hotelier btn-hotelier-bronze no-underline">
+                  <span>Quản lý đánh giá</span>
+                  <span className="btn-hotelier-icon">
+                    <i className="fa-solid fa-arrow-right"></i>
+                  </span>
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleOpenReviewModal}
+                  className="btn-hotelier btn-hotelier-bronze cursor-pointer"
+                >
+                  <span>Viết đánh giá</span>
+                  <span className="btn-hotelier-icon">
+                    <i className="fa-solid fa-pen-to-square"></i>
+                  </span>
+                </button>
+              )}
             </div>
           </div>
 
           <div className="hotelier-testi-grid">
-            <div className="hotelier-testi-card">
-              <div className="testi-quote-mark">“</div>
-              <div className="testi-stars-sm">★★★★★</div>
-              <p className="testi-text">
-                "Mình tìm được căn studio gần trường chỉ sau 1 buổi chiều trên TroNest. Hình ảnh trên web giống hệt thực tế, giá điện nước ghi rõ ràng nên cực kỳ yên tâm."
-              </p>
-              <div className="testi-author">
-                <div className="testi-avatar">M</div>
-                <div>
-                  <strong>Minh Anh</strong>
-                  <span>Sinh viên Đại học Quốc gia</span>
-                </div>
-              </div>
-            </div>
+            {displayedReviews.map((rev, idx) => {
+              const authorName = rev.userId?.fullName || 'Thành viên TroNest';
+              const initial = authorName.trim().charAt(0).toUpperCase() || 'T';
+              const customAvatar =
+                rev.userId?.avatar && !rev.userId.avatar.includes('avatar.jpg')
+                  ? rev.userId.avatar
+                  : '';
+              const subtitle =
+                rev.authorLabel ||
+                (rev.userRole === 'LANDLORD' ? 'Chủ trọ TroNest' : 'Khách thuê TroNest');
+              const starsCount = Math.min(5, Math.max(1, Number(rev.rating) || 5));
 
-            <div className="hotelier-testi-card">
-              <div className="testi-quote-mark">“</div>
-              <div className="testi-stars-sm">★★★★★</div>
-              <p className="testi-text">
-                "Giao diện sang trọng, dễ lọc theo khu vực và mức giá. Mình thích nhất tính năng liên hệ trực tiếp Zalo với chủ nhà đã xác thực mà không phải qua môi giới."
-              </p>
-              <div className="testi-author">
-                <div className="testi-avatar">H</div>
-                <div>
-                  <strong>Hoàng Nam</strong>
-                  <span>Chuyên viên Thiết kế Nội thất</span>
+              return (
+                <div key={rev._id || idx} className="hotelier-testi-card">
+                  <div>
+                    <div className="testi-quote-mark">“</div>
+                    <div className="testi-stars-sm">
+                      {'★'.repeat(starsCount)}
+                      {'☆'.repeat(5 - starsCount)}
+                    </div>
+                    <p className="testi-text">"{rev.content}"</p>
+                  </div>
+                  <div className="testi-author">
+                    <div className="testi-avatar overflow-hidden">
+                      {customAvatar ? (
+                        <img
+                          src={resolveAvatar(customAvatar)}
+                          alt={authorName}
+                          onError={handleAvatarError}
+                          className="w-full h-full object-cover rounded-full"
+                        />
+                      ) : (
+                        initial
+                      )}
+                    </div>
+                    <div>
+                      <strong>{authorName}</strong>
+                      <span>{subtitle}</span>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
-
-            <div className="hotelier-testi-card">
-              <div className="testi-quote-mark">“</div>
-              <div className="testi-stars-sm">★★★★★</div>
-              <p className="testi-text">
-                "Từ khi đăng phòng lên TroNest, tòa căn hộ mini của tôi luôn lấp đầy nhanh chóng. Khách thuê văn minh, lịch sự và quy trình duyệt tin rất chuyên nghiệp."
-              </p>
-              <div className="testi-author">
-                <div className="testi-avatar">T</div>
-                <div>
-                  <strong>Cô Thanh Hương</strong>
-                  <span>Chủ hệ thống Căn hộ Studio</span>
-                </div>
-              </div>
-            </div>
+              );
+            })}
           </div>
+
+          {data.reviewStats?.totalCount > data.reviews?.length && (
+            <div className="text-center mt-8">
+              <button
+                type="button"
+                onClick={handleLoadMoreReviews}
+                disabled={loadingMoreReviews}
+                className="btn-hotelier btn-hotelier-bronze cursor-pointer disabled:opacity-60"
+              >
+                <span>
+                  {loadingMoreReviews
+                    ? 'Đang tải...'
+                    : `Xem thêm đánh giá (${data.reviewStats.totalCount})`}
+                </span>
+                <span className="btn-hotelier-icon">
+                  <i className="fa-solid fa-chevron-down"></i>
+                </span>
+              </button>
+            </div>
+          )}
         </div>
       </section>
+
+      <PlatformReviewModal
+        isOpen={reviewModalOpen}
+        onClose={() => setReviewModalOpen(false)}
+        onSaved={() => refreshReviews(showAllReviews)}
+      />
 
       {/* 9. SECTION: BOTTOM CTA BANNER */}
       <section className="hotelier-cta-section">

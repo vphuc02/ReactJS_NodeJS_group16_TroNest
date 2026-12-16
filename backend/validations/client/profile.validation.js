@@ -87,7 +87,7 @@ const saveCccdSchema = Joi.object({
   expiryDate: Joi.string().trim().pattern(datePattern).allow('', null).optional().messages({
     'string.pattern.base': 'Ngày hết hạn phải theo định dạng DD/MM/YYYY!'
   }),
-  scanMethod: Joi.string().valid('ai', 'manual', '').optional(),
+  scanMethod: Joi.string().valid('ai', 'ocr', 'qr', 'manual', '').optional(),
   syncToProfile: Joi.boolean().optional()
 });
 

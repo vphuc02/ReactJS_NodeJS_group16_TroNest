@@ -388,52 +388,38 @@ const extractIdCardFieldsFromImages = async ({ frontFile, backFile }) => {
  */
 const runLandlordEkyc = async ({ declared, user, files }) => {
   const frontFile = files?.frontFile;
-  const backFile = files?.backFile;
-  const selfieFile = files?.selfieFile;
 
-  // 1. Thử chạy Gemini Vision AI nếu có API Key
+  // OCR may run from the single front image. Face matching and liveness are
+  // unavailable without a selfie, so this flow must remain eligible for review.
   if (process.env.GEMINI_API_KEY && process.env.NODE_ENV !== 'test') {
-    const [frontBuf, backBuf, selfieBuf] = await Promise.all([
-      readPrivateFileBuffer(frontFile),
-      readPrivateFileBuffer(backFile),
-      readPrivateFileBuffer(selfieFile)
-    ]);
+    const frontBuf = await readPrivateFileBuffer(frontFile);
 
-    if (frontBuf && backBuf && selfieBuf) {
+    if (frontBuf) {
       const prompt = [
-        'Bạn là hệ thống eKYC thẩm định Căn cước công dân (CCCD) Việt Nam cho nền tảng cho thuê nhà TroNest.',
-        'Ảnh 1 là mặt trước CCCD, Ảnh 2 là mặt sau CCCD, Ảnh 3 là ảnh chân dung selfie của chủ hồ sơ.',
-        'Hãy trích xuất thông tin OCR từ CCCD và so khớp khuôn mặt với ảnh selfie.',
+        'Bạn là hệ thống OCR đọc mặt trước Căn cước công dân Việt Nam cho nền tảng TroNest.',
+        'Chỉ trích xuất chữ nhìn thấy trên ảnh. Không suy đoán và không tự tạo thông tin còn thiếu.',
         'Trả về JSON duy nhất với các trường sau:',
         '{',
         '  "ocrFullName": "Họ và tên in trên CCCD",',
         '  "ocrIdNumber": "12 chữ số CCCD",',
         '  "ocrDob": "YYYY-MM-DD",',
         '  "ocrExpiryDate": "YYYY-MM-DD",',
-        '  "faceMatchScore": 0-100,',
-        '  "livenessScore": 0-100,',
-        '  "tamperFlags": ["danh sách cờ nghi vấn nếu ảnh chụp màn hình, bản photo, cắt ghép, che mặt, hoặc không phải CCCD thật"],',
-        '  "summary": "Tóm tắt ngắn gọn tiếng Việt kết quả thẩm định"',
+        '  "tamperFlags": ["dấu hiệu ảnh chỉnh sửa hoặc không phải ảnh CCCD"],',
+        '  "summary": "Tóm tắt OCR tiếng Việt"',
         '}'
       ].join('\n');
 
-      const [frontPart, backPart, selfiePart] = await Promise.all([
-        prepareImagePartForAi(frontBuf),
-        prepareImagePartForAi(backBuf),
-        prepareImagePartForAi(selfieBuf)
-      ]);
+      const frontPart = await prepareImagePartForAi(frontBuf);
 
       const geminiRes = await callGeminiVisionJson({
         prompt,
-        imageParts: [frontPart, backPart, selfiePart].filter(Boolean)
+        imageParts: [frontPart].filter(Boolean)
       });
       const aiResult = geminiRes?.ok ? geminiRes.data : null;
 
       if (aiResult && typeof aiResult === 'object') {
         const ocrName = String(aiResult.ocrFullName || '').trim();
         const ocrIdDigits = String(aiResult.ocrIdNumber || '').replace(/\D/g, '');
-        const faceMatchScore = Math.max(0, Math.min(100, Number(aiResult.faceMatchScore) || 0));
-        const livenessScore = Math.max(0, Math.min(100, Number(aiResult.livenessScore) || 0));
         const nameMatchScore = calculateNameSimilarity(ocrName || declared.fullName, user.fullName);
         const tamperFlags = Array.isArray(aiResult.tamperFlags)
           ? aiResult.tamperFlags.map((f) => String(f).trim()).filter(Boolean)
@@ -449,11 +435,11 @@ const runLandlordEkyc = async ({ declared, user, files }) => {
           ocrIdNumberMasked: ocrIdDigits ? maskIdNumber(ocrIdDigits) : '',
           ocrDob: String(aiResult.ocrDob || ''),
           ocrExpiryDate: String(aiResult.ocrExpiryDate || ''),
-          faceMatchScore,
-          livenessScore,
+          faceMatchScore: null,
+          livenessScore: null,
           nameMatchScore,
           tamperFlags,
-          summary: String(aiResult.summary || 'Đã phân tích eKYC bằng Gemini Vision AI.'),
+          summary: String(aiResult.summary || 'Đã đọc thông tin từ mặt trước CCCD. Hồ sơ sẽ được admin xem xét thủ công.'),
           checkedAt: new Date()
         };
       }
@@ -461,38 +447,13 @@ const runLandlordEkyc = async ({ declared, user, files }) => {
   }
 
   // 2. Fallback: Heuristic Local Verification Engine (độ nét, độ phân giải, cấu trúc 12 số CCCD VN, khớp tên)
-  const sharpnessList = [frontFile?.sharpness, backFile?.sharpness, selfieFile?.sharpness].filter(
-    (v) => typeof v === 'number'
-  );
-  const minSharpness = sharpnessList.length > 0 ? Math.min(...sharpnessList) : 0;
-  const minWidth = Math.min(frontFile?.width || 0, backFile?.width || 0, selfieFile?.width || 0);
-  const minHeight = Math.min(
-    frontFile?.height || 0,
-    backFile?.height || 0,
-    selfieFile?.height || 0
-  );
+  const minSharpness = typeof frontFile?.sharpness === 'number' ? frontFile.sharpness : 0;
+  const minWidth = frontFile?.width || 0;
+  const minHeight = frontFile?.height || 0;
 
   const idValidation = validateVietnameseIdNumber(declared.idNumber, declared.dob);
   const nameMatchScore = calculateNameSimilarity(declared.fullName, user.fullName);
   const tamperFlags = [];
-
-  // Phát hiện trường hợp người dùng upload trùng cùng 1 file ảnh cho cả CCCD và Selfie
-  if (
-    frontFile?.size &&
-    selfieFile?.size &&
-    frontFile.size === selfieFile.size &&
-    frontFile.sharpness === selfieFile.sharpness
-  ) {
-    tamperFlags.push('Ảnh chân dung selfie có dấu hiệu trùng lặp với ảnh CCCD mặt trước.');
-  }
-  if (
-    frontFile?.size &&
-    backFile?.size &&
-    frontFile.size === backFile.size &&
-    frontFile.sharpness === backFile.sharpness
-  ) {
-    tamperFlags.push('Ảnh mặt trước và mặt sau CCCD có dấu hiệu giống hệt nhau.');
-  }
 
   if (minWidth < 320 || minHeight < 200) {
     tamperFlags.push('Độ phân giải ảnh giấy tờ quá thấp để đối chiếu đáng tin cậy.');
@@ -502,22 +463,8 @@ const runLandlordEkyc = async ({ declared, user, files }) => {
     tamperFlags.push(idValidation.reason);
   }
 
-  // Ước lượng điểm dựa trên chất lượng ảnh và tính nhất quán dữ liệu (phục vụ môi trường không có Gemini key)
-  let faceMatchScore = 92;
-  let livenessScore = 90;
-
   if (minSharpness < 15) {
-    faceMatchScore -= 25;
-    livenessScore -= 20;
     tamperFlags.push('Ảnh có độ sắc nét rất thấp (bị mờ hoặc chụp lại qua màn hình).');
-  } else if (minSharpness < 25) {
-    faceMatchScore -= 8;
-    livenessScore -= 5;
-  }
-
-  if (tamperFlags.length > 0) {
-    faceMatchScore = Math.min(faceMatchScore, 72);
-    livenessScore = Math.min(livenessScore, 68);
   }
 
   return {
@@ -526,14 +473,11 @@ const runLandlordEkyc = async ({ declared, user, files }) => {
     ocrIdNumberMasked: maskIdNumber(declared.idNumber),
     ocrDob: declared.dob ? declared.dob.toISOString().slice(0, 10) : '',
     ocrExpiryDate: declared.expiryDate ? declared.expiryDate.toISOString().slice(0, 10) : '',
-    faceMatchScore: Math.max(0, Math.min(100, faceMatchScore)),
-    livenessScore: Math.max(0, Math.min(100, livenessScore)),
+    faceMatchScore: null,
+    livenessScore: null,
     nameMatchScore,
     tamperFlags,
-    summary:
-      tamperFlags.length === 0
-        ? 'Hồ sơ đạt kiểm tra cấu trúc CCCD 12 số Việt Nam, chất lượng ảnh rõ nét và trùng khớp thông tin khai báo (chế độ thẩm định cục bộ).'
-        : `Phát hiện ${tamperFlags.length} điểm cần lưu ý trong quá trình kiểm tra giấy tờ cục bộ.`,
+    summary: `Đã kiểm tra ảnh mặt trước CCCD và thông tin khai báo. Hồ sơ cần admin xem xét thủ công vì không có ảnh selfie để đối chiếu khuôn mặt. ${tamperFlags.length ? `Có ${tamperFlags.length} điểm cần lưu ý.` : ''}`.trim(),
     checkedAt: new Date()
   };
 };

@@ -13,6 +13,7 @@ const PropertyProof = require('../../models/property-proof.model');
 const RoommatePost = require('../../models/roommate-post.model');
 const Conversation = require('../../models/conversation.model');
 const Message = require('../../models/message.model');
+const PlatformReview = require('../../models/platform-review.model');
 
 let server;
 let baseUrl;
@@ -62,6 +63,9 @@ const clearTestData = async (prefix = 'test') => {
               await Conversation.deleteMany({ _id: { $in: cIds } });
             }
           })
+      : Promise.resolve(),
+    userIds.length > 0
+      ? PlatformReview.deleteMany({ userId: { $in: userIds } })
       : Promise.resolve(),
     User.deleteMany({ email: { $regex: new RegExp(`@${prefix}\\.tronest\\.com$`, 'i') } }),
     ForgotPassword.deleteMany({ email: { $regex: new RegExp(`@${prefix}\\.tronest\\.com$`, 'i') } }),

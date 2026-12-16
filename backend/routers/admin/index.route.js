@@ -6,6 +6,7 @@ const landlordRoutes = require('./landlord.route');
 const roomRoutes = require('./room.route');
 const userRoutes = require('./user.route');
 const categoryRoutes = require('./category.route');
+const reviewRoutes = require('./review.route');
 const uploadRoutes = require('./upload.route');
 const roommateRoutes = require('./roommate.route');
 const accountController = require('../../controllers/admin/account.controller');
@@ -38,6 +39,7 @@ router.use('/landlords', landlordRoutes);
 router.use('/rooms', roomRoutes);
 router.use('/users', userRoutes);
 router.use('/categories', categoryRoutes);
+router.use('/reviews', reviewRoutes);
 router.use('/upload', uploadRoutes);
 router.use('/roommates', roommateRoutes);
 

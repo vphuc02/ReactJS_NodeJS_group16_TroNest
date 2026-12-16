@@ -121,6 +121,31 @@ export const adminApi = {
   deleteRoommate: async (id) => {
     const res = await api.delete(`/admin/roommates/delete/${id}`);
     return res.data;
+  },
+
+  getReviews: async (params = {}) => {
+    const res = await api.get('/admin/reviews', { params });
+    return res.data;
+  },
+
+  approveReview: async (id) => {
+    const res = await api.post(`/admin/reviews/approve/${id}`);
+    return res.data;
+  },
+
+  rejectReview: async (id, reason) => {
+    const res = await api.post(`/admin/reviews/reject/${id}`, { reason });
+    return res.data;
+  },
+
+  toggleReviewFeatured: async (id, isFeatured) => {
+    const res = await api.patch(`/admin/reviews/feature/${id}`, { isFeatured });
+    return res.data;
+  },
+
+  deleteReview: async (id) => {
+    const res = await api.delete(`/admin/reviews/delete/${id}`);
+    return res.data;
   }
 };
 
